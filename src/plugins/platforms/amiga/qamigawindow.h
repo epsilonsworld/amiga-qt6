@@ -83,6 +83,8 @@ public:
     void setVisible(bool visible) override;
     bool takesFocus() const;   // EPM
     void requestActivateWindow() override;
+    void raise() override;   // EPM
+    void lower() override;   // EPM
 
     WId winId() const override;
 
@@ -109,6 +111,9 @@ private:
 #ifdef __amigaos4__
 private:
     struct Window *m_intuitionWindow;
+    void *m_appWindow;   // EPM: Workbench AppWindow
+    bool m_fullScreen = false;   // EPM: borderless window over the whole screen
+    QRect m_restoreGeometry;     // EPM: where to go back to after full screen
 #endif
 
     // friend class QAmigaGLWindow;

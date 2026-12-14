@@ -40,6 +40,7 @@
 #include "qamigawindow.h"
 #include "qamigacommon.h"
 #include "qamigaeventdispatcher.h"
+#include "qamigaworkbench.h"
 
 #include <qpa/qplatformscreen.h>
 #include <qpa/qwindowsysteminterface.h>
@@ -62,6 +63,7 @@ QAmigaWindow::QAmigaWindow(QWindow *window, bool frameMarginsEnabled)
     , m_pendingGeometryChangeOnShow(true)
     , m_frameMarginsRequested(frameMarginsEnabled)
     , m_intuitionWindow(0)
+    , m_appWindow(nullptr)
 {
     QRect rect = initialGeometry(window, window->geometry(), 320, 240);
 
@@ -98,8 +100,7 @@ QAmigaWindow::~QAmigaWindow()
 
 void QAmigaWindow::openWindow()
 {
-    if(m_intuitionWindow) IIntuition->CloseWindow(m_intuitionWindow);
-    m_intuitionWindow = 0;
+    closeWindow();   // EPM: also removes the AppWindow
 
     //if(window()->surfaceType() == QSurface::Offscreen) return;
 
@@ -119,7 +120,7 @@ void QAmigaWindow::openWindow()
         WA_MaxWidth, ~0U,   // EPM: no fixed 1920x1080 limit
         WA_MaxHeight, ~0U,
 
-        WA_IDCMP, IDCMP_CLOSEWINDOW|IDCMP_NEWSIZE|IDCMP_CHANGEWINDOW|IDCMP_MOUSEBUTTONS|IDCMP_MOUSEMOVE|IDCMP_EXTENDEDMOUSE|IDCMP_RAWKEY|IDCMP_REFRESHWINDOW,
+        WA_IDCMP, IDCMP_CLOSEWINDOW|IDCMP_NEWSIZE|IDCMP_CHANGEWINDOW|IDCMP_MOUSEBUTTONS|IDCMP_MOUSEMOVE|IDCMP_EXTENDEDMOUSE|IDCMP_RAWKEY|IDCMP_REFRESHWINDOW|IDCMP_ACTIVEWINDOW,
         WA_Flags, ( frameless ? 0 : WFLG_SIZEGADGET | WFLG_DRAGBAR | WFLG_DEPTHGADGET    | WFLG_CLOSEGADGET ) | (takesFocus() ? WFLG_ACTIVATE : 0),
         frameless ? TAG_IGNORE : WA_Title, strdup(window()->title().toLocal8Bit().constData()),
 
@@ -134,11 +135,36 @@ void QAmigaWindow::openWindow()
         WA_SimpleRefresh, TRUE,
 
         TAG_DONE );
+
+    // EPM: normal windows and dialogs accept icons dropped from Workbench
+    const Qt::WindowType t = window()->type();
+    if (m_intuitionWindow && !frameless && (t == Qt::Window || t == Qt::Dialog))
+        m_appWindow = QAmigaWorkbench::addAppWindow(this, m_intuitionWindow);
 }
 
 void QAmigaWindow::closeWindow()
 {
+    QAmigaWorkbench::removeAppWindow(m_appWindow);
+    m_appWindow = nullptr;
     if(m_intuitionWindow) {
+        // EPM: the message port is shared by all windows: take this window's messages off it
+        // first, or Intuition gets them back after the window is gone
+        IExec->Forbid();
+        struct MsgPort *port = m_intuitionWindow->UserPort;
+        if (port) {
+            struct Node *n = port->mp_MsgList.lh_Head;
+            while (n->ln_Succ) {
+                struct Node *next = n->ln_Succ;
+                if (((struct IntuiMessage *)n)->IDCMPWindow == m_intuitionWindow) {
+                    IExec->Remove(n);
+                    IExec->ReplyMsg((struct Message *)n);
+                }
+                n = next;
+            }
+        }
+        m_intuitionWindow->UserPort = nullptr;
+        IIntuition->ModifyIDCMP(m_intuitionWindow, 0);
+        IExec->Permit();
         IIntuition->CloseWindow(m_intuitionWindow);
         m_intuitionWindow = 0;
     }
@@ -235,8 +261,24 @@ bool QAmigaWindow::takesFocus() const
 
 void QAmigaWindow::requestActivateWindow()
 {
-    if (m_visible)
+    if (m_visible) {
+        if (m_intuitionWindow && takesFocus())
+            IIntuition->ActivateWindow(m_intuitionWindow);   // EPM
         QWindowSystemInterface::handleWindowActivated(window());
+    }
+}
+
+// EPM: bring to front / send to back (Phototonic uses this, e.g. for a second start)
+void QAmigaWindow::raise()
+{
+    if (m_intuitionWindow)
+        IIntuition->WindowToFront(m_intuitionWindow);
+}
+
+void QAmigaWindow::lower()
+{
+    if (m_intuitionWindow)
+        IIntuition->WindowToBack(m_intuitionWindow);
 }
 
 WId QAmigaWindow::winId() const
@@ -278,6 +320,29 @@ void QAmigaWindow::setFrameMarginsEnabled(bool enabled)
 
 void QAmigaWindow::setWindowState(Qt::WindowStates state)
 {
+    // EPM: full screen = the window reopened without borders over the whole screen
+    // (title bar included), brought to the front; leaving it reopens the normal window.
+    const bool wantFull = state & Qt::WindowFullScreen;
+    if (wantFull != m_fullScreen) {
+        if (wantFull)
+            m_restoreGeometry = geometry();
+        m_fullScreen = wantFull;
+        // open the new window directly at its final size (Intuition resizes asynchronously)
+        setFrameMarginsEnabled(m_frameMarginsRequested && !wantFull);
+        if (wantFull)
+            QPlatformWindow::setGeometry(screen()->geometry());
+        else if (m_restoreGeometry.isValid())
+            QPlatformWindow::setGeometry(m_restoreGeometry);
+        if (m_intuitionWindow) {
+            closeWindow();
+            openWindow();
+            if (m_visible) {
+                IIntuition->WindowToFront(m_intuitionWindow);
+                IIntuition->ActivateWindow(m_intuitionWindow);
+            }
+        }
+    }
+
     setFrameMarginsEnabled(m_frameMarginsRequested && !(state & Qt::WindowFullScreen));
     m_positionIncludesFrame = false;
 
@@ -287,7 +352,11 @@ void QAmigaWindow::setWindowState(Qt::WindowStates state)
         setGeometryImpl(screen()->geometry());
     else if (state & Qt::WindowMaximized)
         setGeometryImpl(screen()->availableGeometry().adjusted(m_margins.left(), m_margins.top(), -m_margins.right(), -m_margins.bottom()));
-    else
+    else if (m_restoreGeometry.isValid() && !wantFull) {   // EPM: back from full screen
+        const QRect r = m_restoreGeometry;
+        m_restoreGeometry = QRect();
+        setGeometryImpl(r);
+    } else if (m_normalGeometry.isValid())   // EPM: was never set, so "normal" went to 0x0
         setGeometryImpl(m_normalGeometry);
 
     QWindowSystemInterface::handleWindowStateChanged(window(), state);
@@ -302,7 +371,8 @@ bool QAmigaWindow::isFrameless()
             || window()->type() == Qt::ToolTip
             || window()->type() == Qt::SplashScreen
             || window()->type() == Qt::Desktop
-            || window()->type() == Qt::SubWindow;
+            || window()->type() == Qt::SubWindow
+            || m_fullScreen;   // EPM
 
     return frameless;
 }
@@ -367,6 +437,15 @@ void QAmigaWindow::processIntuiMessage(struct IntuiMessage *message) {
             QWindowSystemInterface::handleCloseEvent(window());
             break;
 
+        case IDCMP_ACTIVEWINDOW: {
+            // EPM: tell Qt which window the user activated, so the keyboard goes there
+            // (after a dialog closed, keys went nowhere). Menus and tooltips don't count.
+            const Qt::WindowType t = window()->type();
+            if (t != Qt::Popup && t != Qt::ToolTip && takesFocus())
+                QWindowSystemInterface::handleWindowActivated(window(), Qt::ActiveWindowFocusReason);
+        }
+        break;
+
         case IDCMP_REFRESHWINDOW:
             IIntuition->BeginRefresh(message->IDCMPWindow);
             QWindowSystemInterface::handleExposeEvent(window(), QRect(QPoint(0, 0), window()->size()));
@@ -383,7 +462,7 @@ void QAmigaWindow::processIntuiMessage(struct IntuiMessage *message) {
             QWindowSystemInterface::handleExposeEvent(window(), QRect(QPoint(0, 0), newGeometry.size()));
             window()->requestUpdate();
 
-            QWindowSystemInterface::handleWindowStateChanged(window(), Qt::WindowNoState);
+            QWindowSystemInterface::handleWindowStateChanged(window(), m_fullScreen ? Qt::WindowFullScreen : Qt::WindowNoState);
         }
         break;
 

@@ -21,6 +21,7 @@ qt_internal_add_plugin(QAmigaIntegrationPlugin
         qamigaintegration.cpp qamigaintegration.h
         qamigaoffscreensurface.h qamigaoffscreensurface.cpp
         qamigawindow.cpp qamigawindow.h
+        qamigaworkbench.cpp qamigaworkbench.h
     DEFINES
         QT_NO_FOREACH
     LIBRARIES

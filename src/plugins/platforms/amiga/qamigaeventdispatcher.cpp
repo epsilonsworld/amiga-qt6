@@ -1,4 +1,5 @@
 #include "qamigaeventdispatcher.h"
+#include "qamigaworkbench.h"
 
 bool QAmigaEventDispatcher::processEvents(QEventLoop::ProcessEventsFlags flags)
 {
@@ -38,6 +39,10 @@ bool QAmigaEventDispatcher::processEvents(QEventLoop::ProcessEventsFlags flags)
     if (intuitionPort) {
         listenSignals |= 1 << intuitionPort->mp_SigBit;
     }
+
+    struct MsgPort *wbPort = QAmigaWorkbench::appPort();
+    if (wbPort)
+        listenSignals |= 1 << wbPort->mp_SigBit;
 
     d->pollfds.clear();
     d->pollfds.reserve(include_notifiers ? d->socketNotifiers.size() : 0);
@@ -88,6 +93,9 @@ bool QAmigaEventDispatcher::processEvents(QEventLoop::ProcessEventsFlags flags)
                 IExec->ReplyMsg((struct Message *)msg);
         }
     }
+
+    if (wbPort)
+        QAmigaWorkbench::processAppMessages(windows);
 
     return QWindowSystemInterface::sendWindowSystemEvents(flags) || nevents > 0;
 }

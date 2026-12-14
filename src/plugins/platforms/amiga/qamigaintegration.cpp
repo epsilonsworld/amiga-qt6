@@ -62,6 +62,7 @@
 
 #include <proto/intuition.h>
 #include "qamigaclipboard.h"
+#include "qamigaworkbench.h"
 #if QT_CONFIG(draganddrop)
 #include <QtGui/private/qsimpledrag_p.h>
 #endif
@@ -78,8 +79,8 @@ QAmigaIntegration::QAmigaIntegration(const QStringList &paramList)
     m_fontDatabase.reset(new QFreeTypeFontDatabase());
 
 #if QT_CONFIG(draganddrop)
-    // epsilonsworld: Qt's own drag and drop inside the application (QAmigaDrag did nothing)
-    m_drag.reset(new QSimpleDrag);
+    // epsilonsworld: Qt's own drag and drop inside the application (the old QAmigaDrag did nothing); EPM: plus Workbench drawers
+    m_drag.reset(new QAmigaWbDrag);
 #endif
 #ifndef QT_NO_CLIPBOARD
     m_clipboard.reset(new QAmigaClipboard);
@@ -95,6 +96,7 @@ QAmigaIntegration::~QAmigaIntegration()
     // shared message port still exist (members are only destroyed after this body).
     m_drag.reset();
     m_clipboard.reset();
+    QAmigaWorkbench::cleanup();   // removes any AppWindows still registered with Workbench
     for (auto screen : std::as_const(m_screens))
         QWindowSystemInterface::handleScreenRemoved(screen);
 

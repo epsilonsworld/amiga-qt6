@@ -70,7 +70,7 @@ public:
     QPoint pos() const override { struct Screen *pubScreen = IIntuition->LockPubScreen(0);
                                     QPoint mousePos(pubScreen->MouseX, pubScreen->MouseY);
                                     IIntuition->UnlockPubScreen(0, pubScreen);
-                                    return m_pos;
+                                    return mousePos;   // EPM: was m_pos (always 10,10), so menus opened at QCursor::pos() went to the top-left corner
                                  }
                                     
     void setPos(const QPoint &pos) override
