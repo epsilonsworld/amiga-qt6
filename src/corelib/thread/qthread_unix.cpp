@@ -745,9 +745,13 @@ void QThread::terminate()
         return;
 
     int code = pthread_cancel(from_HANDLE<pthread_t>(d->data->threadId.loadRelaxed()));
+#ifndef __amigaos4__   // EPM: clib4 can't cancel threads; programs stop their threads themselves
     if (code) {
         qErrnoWarning(code, "QThread::start: Thread termination error");
     }
+#else
+    Q_UNUSED(code);
+#endif
 #endif
 }
 
