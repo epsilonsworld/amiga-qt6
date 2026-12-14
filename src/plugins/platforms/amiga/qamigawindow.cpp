@@ -115,11 +115,12 @@ void QAmigaWindow::openWindow()
         WA_Top, rect.y(),
         WA_Width, rect.width(),
         WA_Height, rect.height(),  
+        WA_RMBTrap, TRUE,   // EPM: deliver the right mouse button to Qt (context menus) instead of Intuition's menu bar
         WA_MaxWidth, ~0U,   // EPM: no fixed 1920x1080 limit
         WA_MaxHeight, ~0U,
 
         WA_IDCMP, IDCMP_CLOSEWINDOW|IDCMP_NEWSIZE|IDCMP_CHANGEWINDOW|IDCMP_MOUSEBUTTONS|IDCMP_MOUSEMOVE|IDCMP_EXTENDEDMOUSE|IDCMP_RAWKEY|IDCMP_REFRESHWINDOW,
-        WA_Flags, ( frameless ? 0 : WFLG_SIZEGADGET | WFLG_DRAGBAR | WFLG_DEPTHGADGET    | WFLG_CLOSEGADGET ) | WFLG_ACTIVATE,
+        WA_Flags, ( frameless ? 0 : WFLG_SIZEGADGET | WFLG_DRAGBAR | WFLG_DEPTHGADGET    | WFLG_CLOSEGADGET ) | (takesFocus() ? WFLG_ACTIVATE : 0),
         frameless ? TAG_IGNORE : WA_Title, strdup(window()->title().toLocal8Bit().constData()),
 
         WA_ScreenTitle, "Qt 6.2.0 - AmigaOS 4.1 FE",
@@ -219,7 +220,17 @@ void QAmigaWindow::setVisible(bool visible)
 
     m_visible = visible;
 
-    IIntuition->SetWindowAttrs(m_intuitionWindow, WA_Hidden, visible ? FALSE : TRUE, WA_Activate, visible ? TRUE : FALSE, TAG_DONE);
+    // EPM: tooltips, drag-and-drop pictures and similar windows must not take the activation
+    // from the window under the mouse (Intuition sends mouse moves to the active window only).
+    IIntuition->SetWindowAttrs(m_intuitionWindow, WA_Hidden, visible ? FALSE : TRUE,
+                               (visible && takesFocus()) ? WA_Activate : TAG_IGNORE, TRUE, TAG_DONE);
+}
+
+bool QAmigaWindow::takesFocus() const
+{
+    // Only windows that must never take input (the picture that follows the mouse during
+    // drag and drop) stay inactive; everything else behaves as before.
+    return !(window()->flags() & Qt::WindowTransparentForInput);
 }
 
 void QAmigaWindow::requestActivateWindow()

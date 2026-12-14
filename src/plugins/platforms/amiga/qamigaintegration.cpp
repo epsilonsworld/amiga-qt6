@@ -61,6 +61,10 @@
 #include <qpa/qplatformservices.h>
 
 #include <proto/intuition.h>
+#include "qamigaclipboard.h"
+#if QT_CONFIG(draganddrop)
+#include <QtGui/private/qsimpledrag_p.h>
+#endif
 
 QT_BEGIN_NAMESPACE
 
@@ -74,7 +78,11 @@ QAmigaIntegration::QAmigaIntegration(const QStringList &paramList)
     m_fontDatabase.reset(new QFreeTypeFontDatabase());
 
 #if QT_CONFIG(draganddrop)
-    m_drag.reset(new QAmigaDrag);
+    // epsilonsworld: Qt's own drag and drop inside the application (QAmigaDrag did nothing)
+    m_drag.reset(new QSimpleDrag);
+#endif
+#ifndef QT_NO_CLIPBOARD
+    m_clipboard.reset(new QAmigaClipboard);
 #endif
     m_services.reset(new QPlatformServices);
 
@@ -83,6 +91,10 @@ QAmigaIntegration::QAmigaIntegration(const QStringList &paramList)
 
 QAmigaIntegration::~QAmigaIntegration()
 {
+    // EPM: the drag code keeps its picture window; close it while the screen and the
+    // shared message port still exist (members are only destroyed after this body).
+    m_drag.reset();
+    m_clipboard.reset();
     for (auto screen : std::as_const(m_screens))
         QWindowSystemInterface::handleScreenRemoved(screen);
 
@@ -290,6 +302,13 @@ QPlatformFontDatabase *QAmigaIntegration::fontDatabase() const
 {
     return m_fontDatabase.data();
 }
+
+#ifndef QT_NO_CLIPBOARD
+QPlatformClipboard *QAmigaIntegration::clipboard() const
+{
+    return m_clipboard.data();
+}
+#endif
 
 #if QT_CONFIG(draganddrop)
 QPlatformDrag *QAmigaIntegration::drag() const

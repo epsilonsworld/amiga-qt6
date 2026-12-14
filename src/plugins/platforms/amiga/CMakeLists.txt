@@ -13,6 +13,7 @@ qt_internal_add_plugin(QAmigaIntegrationPlugin
     SOURCES
         main.cpp
         qamigacommon.h qamigacommon.cpp
+        qamigaclipboard.h qamigaclipboard.cpp
         qamigaeventdispatcher.h qamigaeventdispatcher.cpp
         qamigaglbackingstore.cpp qamigaglbackingstore.h
         qamigaglcontext.cpp qamigaglcontext.h

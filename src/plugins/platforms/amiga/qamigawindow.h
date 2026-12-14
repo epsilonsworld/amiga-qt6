@@ -81,6 +81,7 @@ public:
     QMargins frameMargins() const override;
 
     void setVisible(bool visible) override;
+    bool takesFocus() const;   // EPM
     void requestActivateWindow() override;
 
     WId winId() const override;

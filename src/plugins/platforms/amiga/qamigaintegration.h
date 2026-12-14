@@ -62,6 +62,9 @@ public:
 
     QPlatformWindow *createPlatformWindow(QWindow *window) const override;
     QPlatformBackingStore *createPlatformBackingStore(QWindow *window) const override;
+#ifndef QT_NO_CLIPBOARD
+    QPlatformClipboard *clipboard() const override;
+#endif
 #if QT_CONFIG(draganddrop)
     QPlatformDrag *drag() const override;
 #endif
@@ -83,6 +86,9 @@ public:
     QList<QPlatformScreen *> screens() const;
 protected:
     QScopedPointer<QPlatformFontDatabase> m_fontDatabase;
+#ifndef QT_NO_CLIPBOARD
+    QScopedPointer<QPlatformClipboard> m_clipboard;
+#endif
 #if QT_CONFIG(draganddrop)
     QScopedPointer<QPlatformDrag> m_drag;
 #endif

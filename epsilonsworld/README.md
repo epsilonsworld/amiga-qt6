@@ -11,7 +11,9 @@ changes are under the same licence.
 | File | Change |
 |---|---|
 | `src/plugins/platforms/amiga/qamigacommon.cpp/.h` | The screen size is read from the Workbench screen instead of a fixed 1920x1080, so windows open inside the screen on smaller displays; the area below the screen title bar is reported as the available geometry. |
-| `src/plugins/platforms/amiga/qamigawindow.cpp` | Mouse wheel direction: AmigaOS reports a positive WheelY for wheel-down, Qt expects positive for wheel-up, so both axes are flipped. Windows are no longer limited to 1920x1080. |
+| `src/plugins/platforms/amiga/qamigawindow.cpp` | Mouse wheel direction: AmigaOS reports a positive WheelY for wheel-down, Qt expects positive for wheel-up, so both axes are flipped. Windows are no longer limited to 1920x1080. Right mouse button is delivered to Qt (`WA_RMBTrap`) so context menus work. Windows that are transparent for input (the drag-and-drop picture) open without taking activation, so mouse moves keep going to the window being dragged from. |
+| `src/plugins/platforms/amiga/qamigaclipboard.cpp/.h` (new) | Amiga clipboard: text to and from clipboard.device unit 0 as IFF FTXT/CHRS (Latin-1). Url lists are written as AmigaDOS paths, one per line. Other data (images) stays inside the program. |
+| `src/plugins/platforms/amiga/qamigaintegration.cpp/.h` | Uses the clipboard above and Qt's `QSimpleDrag` for drag and drop inside Qt programs; both are destroyed before the screen and message port at exit. |
 | `src/opengl/qplatformbackingstoreopenglsupport.cpp` | **Experimental.** On big-endian CPUs the window contents were uploaded to OpenGL with the colour bytes in the wrong order (blue cast). The image is now converted to RGBA byte order before upload. This corrected the colours on an X1000, but the OpenGL image viewer in Phototonic then drew black, so this change is still being worked on. |
 
 ## Build files in this folder
