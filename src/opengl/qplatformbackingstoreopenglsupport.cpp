@@ -329,8 +329,25 @@ GLuint QPlatformBackingStoreOpenGLSupport::toTexture(const QRegion &dirtyRegion,
     GLuint pixelType = GL_UNSIGNED_BYTE;
 
     bool needsConversion = false;
+    QImage::Format conversionFormat = QImage::Format_RGBA8888;
     *flags = { };
     switch (image.format()) {
+#if Q_BYTE_ORDER == Q_BIG_ENDIAN
+    // Big-endian (AmigaOS PPC): ARGB32 is stored as A,R,G,B bytes, so uploading it as
+    // GL_RGBA plus a red/blue swizzle gives wrong colours (blue cast). Convert instead.
+    case QImage::Format_ARGB32_Premultiplied:
+        *flags |= QPlatformBackingStore::TexturePremultiplied;
+        conversionFormat = QImage::Format_RGBA8888_Premultiplied;
+        needsConversion = true;
+        break;
+    case QImage::Format_RGB32:
+        conversionFormat = QImage::Format_RGBX8888;
+        needsConversion = true;
+        break;
+    case QImage::Format_ARGB32:
+        needsConversion = true;
+        break;
+#else
     case QImage::Format_ARGB32_Premultiplied:
         *flags |= QPlatformBackingStore::TexturePremultiplied;
         Q_FALLTHROUGH();
@@ -338,6 +355,7 @@ GLuint QPlatformBackingStoreOpenGLSupport::toTexture(const QRegion &dirtyRegion,
     case QImage::Format_ARGB32:
         *flags |= QPlatformBackingStore::TextureSwizzle;
         break;
+#endif
     case QImage::Format_RGBA8888_Premultiplied:
         *flags |= QPlatformBackingStore::TexturePremultiplied;
         Q_FALLTHROUGH();
@@ -382,7 +400,7 @@ GLuint QPlatformBackingStoreOpenGLSupport::toTexture(const QRegion &dirtyRegion,
     *textureSize = imageSize;
 
     if (needsConversion)
-        image = image.convertToFormat(QImage::Format_RGBA8888);
+        image = image.convertToFormat(conversionFormat);
 
     // The image provided by the backingstore may have a stride larger than width * 4, for
     // instance on platforms that manually implement client-side decorations.

@@ -115,8 +115,16 @@ QAmigaScreen::QAmigaScreen(const QAmigaIntegration *integration)
     , m_cursor(new QAmigaCursor)
     , m_integration(integration)
 {
-    if(m_name.length()) {
-
+    // EPM: use the real Workbench screen size instead of a fixed 1920x1080, so windows
+    // are placed and sized inside the visible screen. The area below the screen title bar
+    // is reported as the available geometry.
+    if (struct Screen *scr = IIntuition->LockPubScreen(NULL)) {
+        m_geometry = QRect(0, 0, scr->Width, scr->Height);
+        const int bar = scr->BarHeight + 1;
+        m_availableGeometry = QRect(0, bar, scr->Width, scr->Height - bar);
+        IIntuition->UnlockPubScreen(NULL, scr);
+    } else {
+        m_availableGeometry = m_geometry;
     }
 
 }

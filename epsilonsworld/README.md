@@ -1,0 +1,48 @@
+# Qt 6 for AmigaOS — epsilonsworld branch
+
+This branch is alfkil's [amiga-qt6](https://github.com/alfkil/amiga-qt6) (Qt 6.2.0 for AmigaOS 4)
+with fixes made while porting [Phototonic](https://github.com/epsilonsworld/phototonic/tree/amigaos4)
+to AmigaOS 4.1 Final Edition, by Steven "Epsilon" Jeffery
+([epsilonsworld.com](https://epsilonsworld.com)). Qt is under the GNU LGPL version 3; these
+changes are under the same licence.
+
+## Changes to Qt
+
+| File | Change |
+|---|---|
+| `src/plugins/platforms/amiga/qamigacommon.cpp/.h` | The screen size is read from the Workbench screen instead of a fixed 1920x1080, so windows open inside the screen on smaller displays; the area below the screen title bar is reported as the available geometry. |
+| `src/plugins/platforms/amiga/qamigawindow.cpp` | Mouse wheel direction: AmigaOS reports a positive WheelY for wheel-down, Qt expects positive for wheel-up, so both axes are flipped. Windows are no longer limited to 1920x1080. |
+| `src/opengl/qplatformbackingstoreopenglsupport.cpp` | **Experimental.** On big-endian CPUs the window contents were uploaded to OpenGL with the colour bytes in the wrong order (blue cast). The image is now converted to RGBA byte order before upload. This corrected the colours on an X1000, but the OpenGL image viewer in Phototonic then drew black, so this change is still being worked on. |
+
+## Build files in this folder
+
+- `configure-qt-epm.sh` — configures a slim static Qt (Core, Gui, Widgets, OpenGL,
+  OpenGLWidgets, Concurrent; no network, SQL or D-Bus) for clib4.
+- `configure-qt-spe.sh` — the same for the AmigaOne A1222 (e500/SPE) toolchain.
+- `qt-amiga-toolchain.cmake`, `qt-amiga-toolchain-spe.cmake` — CMake toolchain files.
+- `cmake-Platform-AmigaOS.cmake` — copy to CMake's `Modules/Platform/AmigaOS.cmake`
+  (CMake 3.22 has no AmigaOS platform file).
+- `cmake_automoc_parser-wrapper.sh` — the host Qt 6.2.4 `cmake_automoc_parser` needs
+  `--timestamp-file-path`, which the Qt 6.2.0 build system doesn't pass. Rename the real
+  parser to `cmake_automoc_parser.real` and put this wrapper in its place.
+
+Set before running a configure script:
+
+```
+export AMIGA_CROSS=<cross-compiler prefix, containing bin/ppc-amigaos-gcc and ppc-amigaos/SDK>
+export QT_SRC=<this repository>
+export QT_PREFIX=<install folder>
+```
+
+## Requirements
+
+- AmigaOS 4 cross-compiler and SDK: [AmigaLabs adtools](https://github.com/AmigaLabs/adtools)
+  (GCC 11, clib4). For the A1222, a GCC 8.5 build for the e500/SPE target and clib4 built with
+  `SPE=yes`.
+- Host Qt tools of a close version (Qt 6.2.4 from Ubuntu 22.04 was used) in `/opt/qthost/usr`.
+- CMake 3.22 and Ninja.
+- The OpenGL ES 2 and Warp3D Nova headers from the Enhancer software SDK (not included here),
+  with lower-case file names, in `ppc-amigaos/SDK/local/common/include`.
+- In the AmigaOS SDK headers `interfaces/exec.h`, `clib/exec_protos.h` and
+  `interfaces/filesysbox.h`, a parameter named `signals` clashes with Qt's `signals` macro;
+  rename the parameter (for example to `sigs`).

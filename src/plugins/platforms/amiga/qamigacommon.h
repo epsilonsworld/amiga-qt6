@@ -62,7 +62,7 @@ public:
     QAmigaScreen(const QAmigaIntegration *integration);
 
     QRect geometry() const override { return m_geometry; }
-    QRect availableGeometry() const override { return m_geometry; }
+    QRect availableGeometry() const override { return m_availableGeometry.isValid() ? m_availableGeometry : m_geometry; }
     int depth() const override { return 32; }
     QImage::Format format() const override { return QImage::Format_RGB32; }
     QSizeF physicalSize() const override { return QSizeF(m_geometry.width(), m_geometry.height()); }
@@ -81,6 +81,7 @@ public:
 public:
     QString m_name;
     QRect m_geometry;
+    QRect m_availableGeometry;
     int m_logicalDpi = 96;
     int m_logicalBaseDpi= 96;
     qreal m_dpr = 1;

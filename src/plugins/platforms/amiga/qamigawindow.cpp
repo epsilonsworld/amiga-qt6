@@ -115,8 +115,8 @@ void QAmigaWindow::openWindow()
         WA_Top, rect.y(),
         WA_Width, rect.width(),
         WA_Height, rect.height(),  
-        WA_MaxWidth, 1920,
-        WA_MaxHeight, 1080,
+        WA_MaxWidth, ~0U,   // EPM: no fixed 1920x1080 limit
+        WA_MaxHeight, ~0U,
 
         WA_IDCMP, IDCMP_CLOSEWINDOW|IDCMP_NEWSIZE|IDCMP_CHANGEWINDOW|IDCMP_MOUSEBUTTONS|IDCMP_MOUSEMOVE|IDCMP_EXTENDEDMOUSE|IDCMP_RAWKEY|IDCMP_REFRESHWINDOW,
         WA_Flags, ( frameless ? 0 : WFLG_SIZEGADGET | WFLG_DRAGBAR | WFLG_DEPTHGADGET    | WFLG_CLOSEGADGET ) | WFLG_ACTIVATE,
@@ -429,10 +429,12 @@ void QAmigaWindow::processIntuiMessage(struct IntuiMessage *message) {
                 int pixeldeltax, pixeldeltay;
                 int angledeltax, angledeltay;
 
-                pixeldeltax = data->WheelX;
-                pixeldeltay = data->WheelY;
-                angledeltax = data->WheelX * 120;
-                angledeltay = data->WheelY * 120;
+                // EPM: AmigaOS reports a positive WheelY for wheel-down (towards you);
+                // Qt expects positive deltas for wheel-up, so flip both axes.
+                pixeldeltax = -data->WheelX;
+                pixeldeltay = -data->WheelY;
+                angledeltax = -data->WheelX * 120;
+                angledeltay = -data->WheelY * 120;
 
                 QWindowSystemInterface::handleWheelEvent(window(), localPosition, globalPosition, QPoint(pixeldeltax, pixeldeltay), QPoint(angledeltax, angledeltay), modifiers);
             }

@@ -1,0 +1,12 @@
+# Minimal CMake platform file for AmigaOS 4 (ppc-amigaos), static builds
+include(Platform/UnixPaths)
+set(CMAKE_STATIC_LIBRARY_PREFIX "lib")
+set(CMAKE_STATIC_LIBRARY_SUFFIX ".a")
+set(CMAKE_SHARED_LIBRARY_PREFIX "lib")
+set(CMAKE_SHARED_LIBRARY_SUFFIX ".so")
+set(CMAKE_EXECUTABLE_SUFFIX "")
+set(CMAKE_DL_LIBS "")
+set(CMAKE_SHARED_LIBRARY_C_FLAGS "-fPIC")
+set(CMAKE_SHARED_LIBRARY_CREATE_C_FLAGS "-shared")
+set(CMAKE_SHARED_LIBRARY_CXX_FLAGS "-fPIC")
+set(CMAKE_SHARED_LIBRARY_CREATE_CXX_FLAGS "-shared")

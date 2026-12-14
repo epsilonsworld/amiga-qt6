@@ -1,0 +1,19 @@
+#!/bin/bash
+# Configure alfkil/amiga-qt6 (Qt 6.2.0) for AmigaOS 4 / clib4, static, slim feature set for Phototonic/EPM
+export LD_LIBRARY_PATH=/opt/qthost/usr/lib/x86_64-linux-gnu
+${CMAKE:-cmake} -G Ninja ${QT_SRC:?set QT_SRC to the amiga-qt6 source} \
+ -DCMAKE_TOOLCHAIN_FILE=${QT_SRC}/epsilonsworld/qt-amiga-toolchain-spe.cmake \
+ -DCMAKE_INSTALL_PREFIX=${QT_PREFIX:-/opt/qt6-amiga-spe} -DQT_INSTALL_PREFIX=${QT_PREFIX:-/opt/qt6-amiga-spe} \
+ -DINSTALL_PLUGINSDIR=plugins -DINSTALL_QMLDIR=qml -DINSTALL_BINDIR=bin -DINSTALL_LIBDIR=lib -DINSTALL_LIBEXECDIR=libexec -DINSTALL_DOCDIR=doc -DINSTALL_INCLUDEDIR=include -DINSTALL_MKSPECSDIR=mkspecs -DINSTALL_ARCHDATADIR=. -DINSTALL_DATADIR=. -DINSTALL_TRANSLATIONSDIR=translations -DINSTALL_SYSCONFDIR=etc/xdg -DINSTALL_EXAMPLESDIR=examples -DINSTALL_TESTSDIR=tests -DINSTALL_DESCRIPTIONSDIR=modules \
+ -DQT_HOST_PATH=/opt/qthost/usr -DQT_HOST_PATH_CMAKE_DIR=/opt/qthost/usr/lib/cmake \
+ -DQT_NO_PACKAGE_VERSION_CHECK=TRUE -DQT_NO_PACKAGE_VERSION_INCOMPATIBLE_WARNING=TRUE \
+ -DQT_QMAKE_TARGET_MKSPEC=amiga-g++ -DUNIX=1 -DAMIGA=1 -DBUILD_SHARED_LIBS=OFF -DAMIGA_STATIC_BUILD=ON \
+ -DQT_BUILD_TOOLS_WHEN_CROSSCOMPILING=OFF \
+ -DQT_FEATURE_thread=ON -DQT_FEATURE_concurrent=ON -DQT_FEATURE_network=OFF -DQT_FEATURE_ssl=OFF \
+ -DQT_FEATURE_openssl=OFF -DQT_FEATURE_sql=OFF -DQT_FEATURE_dbus=OFF -DQT_FEATURE_icu=OFF -DQT_FEATURE_brotli=OFF \
+ -DQT_FEATURE_libudev=OFF -DQT_FEATURE_evdev=OFF -DQT_FEATURE_system_pcre2=OFF -DQT_FEATURE_system_zlib=OFF \
+ -DQT_FEATURE_system_png=OFF -DQT_FEATURE_system_jpeg=OFF -DQT_FEATURE_system_freetype=OFF \
+ -DQT_FEATURE_system_harfbuzz=OFF -DQT_FEATURE_fontconfig=OFF -DQT_FEATURE_dlopen=OFF -DQT_FEATURE_library=ON \
+ -DQT_FEATURE_process=ON -DQT_FEATURE_processenvironment=ON -DQT_FEATURE_systemsemaphore=ON \
+ -DQT_FEATURE_opengles2=ON -DQT_FEATURE_opengl=ON \
+ -DQT_BUILD_EXAMPLES=OFF -DQT_BUILD_TESTS=OFF -DCMAKE_BUILD_TYPE=Release
