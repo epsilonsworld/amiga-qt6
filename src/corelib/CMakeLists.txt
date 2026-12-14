@@ -905,6 +905,11 @@ qt_internal_extend_target(Core CONDITION QT_FEATURE_filesystemwatcher
         io/qfilesystemwatcher_polling.cpp io/qfilesystemwatcher_polling_p.h
 )
 
+qt_internal_extend_target(Core CONDITION QT_FEATURE_filesystemwatcher AND AMIGA
+    SOURCES
+        io/qfilesystemwatcher_amiga.cpp io/qfilesystemwatcher_amiga_p.h
+)
+
 qt_internal_extend_target(Core CONDITION QT_FEATURE_filesystemwatcher AND WIN32
     SOURCES
         io/qfilesystemwatcher_win.cpp io/qfilesystemwatcher_win_p.h

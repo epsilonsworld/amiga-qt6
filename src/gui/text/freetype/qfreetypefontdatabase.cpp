@@ -127,7 +127,9 @@ QStringList QFreeTypeFontDatabase::addTTFile(const QByteArray &fontData, const Q
             error = FT_New_Face(library, file.constData(), index, &face);
         }
         if (error != FT_Err_Ok) {
+#ifndef __amigaos4__   // EPM: harmless (a font file Qt probes), but it filled the Shell
             qDebug() << "FT_New_Face failed with index" << index << ':' << Qt::hex << error;
+#endif
             break;
         }
         numFaces = face->num_faces;

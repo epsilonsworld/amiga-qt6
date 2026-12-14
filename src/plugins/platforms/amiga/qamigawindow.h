@@ -85,6 +85,10 @@ public:
     void requestActivateWindow() override;
     void raise() override;   // EPM
     void lower() override;   // EPM
+    // EPM: quiet no-ops (Qt printed "This plugin does not support ..." for each call)
+    void propagateSizeHints() override {}
+    bool setKeyboardGrabEnabled(bool) override { return true; }
+    bool setMouseGrabEnabled(bool) override { return true; }
 
     WId winId() const override;
 

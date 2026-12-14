@@ -51,11 +51,15 @@ void QCollatorPrivate::init()
     if (!isC()) {
         if (locale != QLocale())
             qWarning("Only C and default locale supported with the posix collation implementation");
+#ifndef __amigaos4__   // EPM: both are handled in compare() on AmigaOS
         if (caseSensitivity != Qt::CaseSensitive)
             qWarning("Case insensitive sorting unsupported in the posix collation implementation");
+#endif
     }
+#ifndef __amigaos4__
     if (numericMode)
         qWarning("Numeric mode unsupported in the posix collation implementation");
+#endif
     if (ignorePunctuation)
         qWarning("Ignoring punctuation unsupported in the posix collation implementation");
     dirty = false;
@@ -73,12 +77,52 @@ static void stringToWCharArray(QVarLengthArray<wchar_t> &ret, QStringView string
     ret[len] = 0;
 }
 
+#ifdef __amigaos4__
+// EPM: "natural" order for file names: runs of digits compare by value (IMG_2 < IMG_10),
+// letters optionally without regard to case. Used when numeric mode or case-insensitive
+// comparison is asked for, which the posix implementation can't do.
+static int epmNaturalCompare(QStringView a, QStringView b, Qt::CaseSensitivity cs, bool numeric)
+{
+    qsizetype i = 0, j = 0;
+    while (i < a.size() && j < b.size()) {
+        const QChar ca = a.at(i), cb = b.at(j);
+        if (numeric && ca.isDigit() && cb.isDigit()) {
+            qsizetype si = i, sj = j;
+            while (si < a.size() && a.at(si) == QLatin1Char('0')) ++si;
+            while (sj < b.size() && b.at(sj) == QLatin1Char('0')) ++sj;
+            qsizetype ei = si, ej = sj;
+            while (ei < a.size() && a.at(ei).isDigit()) ++ei;
+            while (ej < b.size() && b.at(ej).isDigit()) ++ej;
+            if (ei - si != ej - sj)
+                return ei - si < ej - sj ? -1 : 1;
+            for (qsizetype k = 0; k < ei - si; ++k)
+                if (a.at(si + k) != b.at(sj + k))
+                    return a.at(si + k) < b.at(sj + k) ? -1 : 1;
+            i = ei; j = ej;
+            continue;
+        }
+        const QChar la = cs == Qt::CaseInsensitive ? ca.toCaseFolded() : ca;
+        const QChar lb = cs == Qt::CaseInsensitive ? cb.toCaseFolded() : cb;
+        if (la != lb)
+            return la < lb ? -1 : 1;
+        ++i; ++j;
+    }
+    if (i < a.size()) return 1;
+    if (j < b.size()) return -1;
+    return 0;
+}
+#endif
+
 int QCollator::compare(QStringView s1, QStringView s2) const
 {
     if (!s1.size())
         return s2.size() ? -1 : 0;
     if (!s2.size())
         return +1;
+#ifdef __amigaos4__
+    if (numericMode() || caseSensitivity() == Qt::CaseInsensitive)
+        return epmNaturalCompare(s1, s2, caseSensitivity(), numericMode());
+#endif
 
     if (d->isC())
         return s1.compare(s2, caseSensitivity());

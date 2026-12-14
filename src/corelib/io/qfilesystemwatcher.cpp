@@ -51,6 +51,9 @@
 #define USE_INOTIFY
 #endif
 
+#if defined(__amigaos4__)
+#  include "qfilesystemwatcher_amiga_p.h"
+#endif
 #include "qfilesystemwatcher_polling_p.h"
 #if defined(Q_OS_WIN)
 #  include "qfilesystemwatcher_win_p.h"
@@ -81,6 +84,8 @@ QFileSystemWatcherEngine *QFileSystemWatcherPrivate::createNativeEngine(QObject 
     return QKqueueFileSystemWatcherEngine::create(parent);
 #elif defined(Q_OS_MACOS)
     return QFseventsFileSystemWatcherEngine::create(parent);
+#elif defined(__amigaos4__)
+    return QAmigaFileSystemWatcherEngine::create(parent);   // EPM: DOS notification
 #else
     Q_UNUSED(parent);
     return 0;
