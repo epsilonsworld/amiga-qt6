@@ -2404,6 +2404,24 @@ int QDateTimeParser::startsWithLocalTimeZone(QStringView name)
 static constexpr int tmYearFromQYear(int year) { return year - (year < 0 ? 1899 : 1900); }
 static constexpr int qYearFromTmYear(int year) { return year + (year < -1899 ? 1899 : 1900); }
 
+#if defined(__amigaos4__)
+// AmigaOS: clib4's time_t is 32-bit and its localtime()/mktime() use the legacy
+// locale.library offset, which disagrees with time() and file dates (both use
+// timezone.library).  Convert local time ourselves, in 64-bit arithmetic, with
+// the same current offset gettimeofday() reports.  The offset is refreshed at
+// most once a second.
+#include <sys/time.h>
+static void msecsToTime(qint64 msecs, QDate *date, QTime *time);
+static qint64 qt_amigaUtcOffsetMSecs()
+{
+    static qint64 cached = 0, stamp = -1;
+    struct timeval tv; struct timezone tz = {0, 0};
+    if (gettimeofday(&tv, &tz) != 0) return cached;
+    if (stamp != qint64(tv.tv_sec)) { stamp = tv.tv_sec; cached = -qint64(tz.tz_minuteswest) * 60 * MSECS_PER_SEC; }
+    return cached;
+}
+#endif
+
 // Calls the platform variant of mktime for the given date, time and
 // daylightStatus, and updates the date, time, daylightStatus and abbreviation
 // with the returned values. If the date falls outside the time_t range
@@ -2412,6 +2430,13 @@ static qint64 qt_mktime(QDate *date, QTime *time, QDateTimePrivate::DaylightStat
                         QString *abbreviation, bool *ok)
 {
     Q_ASSERT(ok);
+#if defined(__amigaos4__)
+    if (daylightStatus) *daylightStatus = QDateTimePrivate::StandardTime;
+    if (abbreviation) abbreviation->clear();
+    *ok = true;
+    return (date->toJulianDay() - JULIAN_DAY_FOR_EPOCH) * MSECS_PER_DAY
+           + time->msecsSinceStartOfDay() - qt_amigaUtcOffsetMSecs();
+#endif
     qint64 msec = time->msec();
     int yy, mm, dd;
     date->getDate(&yy, &mm, &dd);
@@ -2500,6 +2525,11 @@ static qint64 qt_mktime(QDate *date, QTime *time, QDateTimePrivate::DaylightStat
 static bool qt_localtime(qint64 msecsSinceEpoch, QDate *localDate, QTime *localTime,
                          QDateTimePrivate::DaylightStatus *daylightStatus)
 {
+#if defined(__amigaos4__)
+    msecsToTime(msecsSinceEpoch + qt_amigaUtcOffsetMSecs(), localDate, localTime);
+    if (daylightStatus) *daylightStatus = QDateTimePrivate::StandardTime;
+    return true;
+#endif
     const int signFix = msecsSinceEpoch % MSECS_PER_SEC && msecsSinceEpoch < 0 ? 1 : 0;
     const time_t secsSinceEpoch = msecsSinceEpoch / MSECS_PER_SEC - signFix;
     const int msec = msecsSinceEpoch % MSECS_PER_SEC + signFix * MSECS_PER_SEC;
@@ -2618,6 +2648,9 @@ static auto computeSystemMillisRange()
 {
     struct R { qint64 min, max; bool minClip, maxClip; };
     using Bounds = std::numeric_limits<qint64>;
+#if defined(__amigaos4__)
+    return R{Bounds::min(), Bounds::max(), true, true}; // see qt_amigaUtcOffsetMSecs()
+#endif
     constexpr bool isNarrow = Bounds::max() / MSECS_PER_SEC > TIME_T_MAX;
     if constexpr (isNarrow) {
         const qint64 msecsMax = quint64(TIME_T_MAX) * MSECS_PER_SEC - 1 + MSECS_PER_SEC;

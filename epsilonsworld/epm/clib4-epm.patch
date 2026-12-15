@@ -1,6 +1,7 @@
-diff -ruN '--exclude=build' '--exclude=*.o' '--exclude=*.a' '--exclude=.git' '--exclude=*.library' '--exclude=*.specs' amigalabs/clib4/library/c.lib_rev.h clib4epm/library/c.lib_rev.h
---- a/library/c.lib_rev.h	2026-12-13 18:04:27.620603762 +1030
-+++ b/library/c.lib_rev.h	2026-12-14 23:53:55.728848252 +1030
+diff --git a/library/c.lib_rev.h b/library/c.lib_rev.h
+index 3aefa35..d8a6477 100755
+--- a/library/c.lib_rev.h
++++ b/library/c.lib_rev.h
 @@ -1,7 +1,7 @@
  #define VERSION			2
  #define REVISION		5
@@ -9,14 +10,15 @@ diff -ruN '--exclude=build' '--exclude=*.o' '--exclude=*.a' '--exclude=.git' '--
 -#define VERS			"clib4.library 2.5"
 -#define VSTRING			"clib4.library 2.5 (20.10.2026)\r\n"
 -#define VERSTAG			"\0$VER: clib4.library 2.5 (20.10.2026)"
-+#define DATE			"14.12.2026"
++#define DATE			"15.12.2026"
 +#define VERS			"clib4epm.library 2.5"
-+#define VSTRING			"clib4epm.library 2.5 (14.12.2026)\r\n"
-+#define VERSTAG			"\0$VER: clib4epm.library 2.5 (14.12.2026)"
-diff -ruN '--exclude=build' '--exclude=*.o' '--exclude=*.a' '--exclude=.git' '--exclude=*.library' '--exclude=*.specs' amigalabs/clib4/library/crtbegin.c clib4epm/library/crtbegin.c
---- a/library/crtbegin.c	2026-12-13 18:04:27.621544325 +1030
-+++ b/library/crtbegin.c	2026-12-14 23:53:42.313265768 +1030
-@@ -197,7 +197,7 @@
++#define VSTRING			"clib4epm.library 2.5 (15.12.2026)\r\n"
++#define VERSTAG			"\0$VER: clib4epm.library 2.5 (15.12.2026)"
+diff --git a/library/crtbegin.c b/library/crtbegin.c
+index 93e74a8..8f35a22 100644
+--- a/library/crtbegin.c
++++ b/library/crtbegin.c
+@@ -197,7 +197,7 @@ clib4_start(char *args, const int32 arglen, struct Library *sysbase) {
          IUtility = (struct UtilityIFace *) OpenLibraryInterface(iexec, "utility.library", MIN_OS_VERSION);
          if (IUtility != NULL) {
              UtilityBase = IUtility->Data.LibBase;
@@ -25,10 +27,11 @@ diff -ruN '--exclude=build' '--exclude=*.o' '--exclude=*.a' '--exclude=.git' '--
              if (iclib4 != NULL) {
                  const struct Library *clib4base = ((struct Interface *) iclib4)->Data.LibBase;
                  if (clib4base->lib_Version > VERSION || (clib4base->lib_Version == VERSION && clib4base->lib_Revision >= REVISION)) {
-diff -ruN '--exclude=build' '--exclude=*.o' '--exclude=*.a' '--exclude=.git' '--exclude=*.library' '--exclude=*.specs' amigalabs/clib4/library/shared_library/clib4.c clib4epm/library/shared_library/clib4.c
---- a/library/shared_library/clib4.c	2026-12-13 18:04:27.638126838 +1030
-+++ b/library/shared_library/clib4.c	2026-12-14 23:53:42.315209428 +1030
-@@ -129,7 +129,7 @@
+diff --git a/library/shared_library/clib4.c b/library/shared_library/clib4.c
+index cf41b85..cd7e466 100644
+--- a/library/shared_library/clib4.c
++++ b/library/shared_library/clib4.c
+@@ -129,7 +129,7 @@ struct Clib4Library *Clib4Base = 0;
  const struct Resident RomTag;
  
  #define LIBPRI 0
@@ -37,7 +40,7 @@ diff -ruN '--exclude=build' '--exclude=*.o' '--exclude=*.a' '--exclude=.git' '--
  
  #define ENVBUF 256
  #define ENVIRON_SIZE  4096
-@@ -478,7 +478,7 @@
+@@ -478,7 +478,7 @@ struct Clib4Library *libOpen(struct LibraryManagerInterface *Self, uint32 versio
      if (res) {
          /*
           * Check if this process already has a valid _clib4 context.
@@ -46,10 +49,11 @@ diff -ruN '--exclude=build' '--exclude=*.o' '--exclude=*.a' '--exclude=.git' '--
           * a second time.  We must NOT create a new context — that would overwrite pr_UID,
           * orphan the original _clib4 (with its initialised stdio buffers), and cause a
           * crash the next time the main programme calls printf/puts/etc.
-diff -ruN '--exclude=build' '--exclude=*.o' '--exclude=*.a' '--exclude=.git' '--exclude=*.library' '--exclude=*.specs' amigalabs/clib4/library/shared_library/stubs_common.c clib4epm/library/shared_library/stubs_common.c
---- a/library/shared_library/stubs_common.c	2026-12-13 18:04:27.638126838 +1030
-+++ b/library/shared_library/stubs_common.c	2026-12-14 23:53:42.315544035 +1030
-@@ -26,7 +26,7 @@
+diff --git a/library/shared_library/stubs_common.c b/library/shared_library/stubs_common.c
+index cd58b8d..b43814c 100644
+--- a/library/shared_library/stubs_common.c
++++ b/library/shared_library/stubs_common.c
+@@ -26,7 +26,7 @@ static void __init_clib4_so(void) {
      volatile uintptr_t exec_addr = 4;
      struct ExecBase *sysbase = *(struct ExecBase **)(exec_addr);
      struct ExecIFace *iexec = (struct ExecIFace *)sysbase->MainInterface;
@@ -58,9 +62,10 @@ diff -ruN '--exclude=build' '--exclude=*.o' '--exclude=*.a' '--exclude=.git' '--
      if (__clib4_so_base) {
          IClib4 = (struct Clib4IFace *)iexec->GetInterface(__clib4_so_base, "main", 1, NULL);
          iexec->DropInterface((struct Interface *)IClib4);
-diff -ruN '--exclude=build' '--exclude=*.o' '--exclude=*.a' '--exclude=.git' '--exclude=*.library' '--exclude=*.specs' amigalabs/clib4/library/stat/lstat.c clib4epm/library/stat/lstat.c
---- a/library/stat/lstat.c	2026-12-13 18:04:27.651061645 +1030
-+++ b/library/stat/lstat.c	2026-12-14 23:16:47.264429325 +1030
+diff --git a/library/stat/lstat.c b/library/stat/lstat.c
+index a0bb8b4..cc2127a 100755
+--- a/library/stat/lstat.c
++++ b/library/stat/lstat.c
 @@ -17,11 +17,8 @@
  int
  lstat(const char *path_name, struct stat *st) {
@@ -73,7 +78,7 @@ diff -ruN '--exclude=build' '--exclude=*.o' '--exclude=*.a' '--exclude=.git' '--
      struct _clib4 *__clib4 = __CLIB4;
  
      ENTER();
-@@ -75,54 +72,68 @@
+@@ -75,54 +72,68 @@ lstat(const char *path_name, struct stat *st) {
          }
      }
  
@@ -177,7 +182,7 @@ diff -ruN '--exclude=build' '--exclude=*.o' '--exclude=*.a' '--exclude=.git' '--
      }
  
      result = OK;
-@@ -131,7 +142,6 @@
+@@ -131,7 +142,6 @@ out:
  
      if (fib != NULL)
          FreeDosObject(DOS_EXAMINEDATA, fib);
@@ -185,3 +190,155 @@ diff -ruN '--exclude=build' '--exclude=*.o' '--exclude=*.a' '--exclude=.git' '--
  
      RETURN(result);
      return (result);
+diff --git a/library/time/converttime.c b/library/time/converttime.c
+index e6c48af..6d4824a 100644
+--- a/library/time/converttime.c
++++ b/library/time/converttime.c
+@@ -35,10 +35,11 @@ __convert_time(struct _clib4 *__clib4, ULONG seconds, LONG gmt_offset, struct tm
+     /* Now the local time offset will have to go. */
+     seconds -= gmt_offset;
+ 
+-    /* Check if we are in DST */
+-    GetTimezoneAttrs(NULL, TZA_TimeFlag, &dstime, TAG_DONE);
+-    if (dstime == TFLG_ISDST)
+-        seconds += (60 * 60);
++    /* EPM: no extra DST hour here.  localtime_r() passes timezone.library's
++       TZA_UTCOffset, which is the offset of the *current* local time and so
++       already includes daylight saving; gmtime_r() passes 0 and must not be
++       shifted at all.  Adding an hour here counted DST twice. */
++    (void)dstime;
+ 
+     /* Convert the number of seconds into a more useful format. */
+     Amiga2Date(seconds, &clock_data);
+@@ -54,9 +55,10 @@ __convert_time(struct _clib4 *__clib4, ULONG seconds, LONG gmt_offset, struct tm
+     tm->tm_mon = clock_data.month - 1;
+     tm->tm_year = clock_data.year - 1900;
+     tm->tm_wday = clock_data.wday;
+-    tm->tm_isdst = __clib4->__daylight;
+-    tm->tm_zone = __clib4->__tzname[0];
+-    tm->tm_gmtoff = __clib4->__timezone / 60;
++    /* UTC defaults; localtime_r() overrides these for local time. */
++    tm->tm_isdst = 0;
++    tm->tm_zone = (char *) "GMT";
++    tm->tm_gmtoff = 0;
+ 
+     /* Now figure out how many days have passed since January 1st. */
+     tm->tm_yday = __calculate_days_per_date(clock_data.year, clock_data.month, clock_data.mday) -
+diff --git a/library/time/localtime_r.c b/library/time/localtime_r.c
+index 8376499..387c00f 100644
+--- a/library/time/localtime_r.c
++++ b/library/time/localtime_r.c
+@@ -25,26 +25,29 @@ localtime_r(const time_t *t, struct tm *tm_ptr) {
+         goto out;
+     }
+ 
+-    __locale_lock(__clib4);
+-
+     /* The time parameter given represents UTC and
+      * must be converted to local time before we proceed.
+      */
+-    if (!__clib4->isTZSet) {
+-        if (__clib4->__default_locale != NULL)
+-            gmt_offset = 60 * __clib4->__default_locale->loc_GMTOffset;
+-        else
+-            gmt_offset = 0;
+-    }
+-    else {
++    /* EPM: use timezone.library's current offset, exactly as time(),
++       gettimeofday() and file dates do (see __get_gmt_offset()).  The legacy
++       locale.library loc_GMTOffset used before disagreed with them. */
++    if (!__clib4->isTZSet)
++        gmt_offset = 60 * __get_gmt_offset();
++    else
+         gmt_offset = __clib4->__timezone;
+-    }
+-
+-    __locale_unlock(__clib4);
+ 
+     SHOWVALUE(gmt_offset);
+ 
+     result = __convert_time(__clib4, (*t), gmt_offset, tm_ptr);
++    if (result != NULL) {
++        int8 dstime = -1;
++        DECLARE_TIMEZONEBASE_R(__clib4);
++        if (ITimezone)
++            GetTimezoneAttrs(NULL, TZA_TimeFlag, &dstime, TAG_DONE);
++        result->tm_isdst = (dstime == TFLG_ISDST) ? 1 : (dstime == TFLG_ISSTD ? 0 : -1);
++        result->tm_gmtoff = -gmt_offset;   /* seconds east of UTC */
++        result->tm_zone = __clib4->__tzname[0] ? __clib4->__tzname[0] : (char *) "LOC";
++    }
+ 
+ out:
+ 
+diff --git a/library/time/mktime.c b/library/time/mktime.c
+index 1c50378..77dba9f 100644
+--- a/library/time/mktime.c
++++ b/library/time/mktime.c
+@@ -86,14 +86,10 @@ mktime(struct tm *tm) {
+ 
+     seconds += combined_seconds;
+ 
+-    __locale_lock(__clib4);
+-
+     /* The data in 'struct tm *tm' was given in local time. We need
+-       to convert the result into UTC. */
+-    if (__clib4->__default_locale != NULL)
+-        seconds += 60 * __clib4->__default_locale->loc_GMTOffset;
+-
+-    __locale_unlock(__clib4);
++       to convert the result into UTC.
++       EPM: same offset as localtime_r()/time() -- timezone.library. */
++    seconds += 60 * __get_gmt_offset();
+ 
+     /* Adjust for the difference between the Unix and the
+        AmigaOS epochs, which differ by 8 years. */
+diff --git a/library/unistd/readlink.c b/library/unistd/readlink.c
+index dc002bb..32505df 100644
+--- a/library/unistd/readlink.c
++++ b/library/unistd/readlink.c
+@@ -48,17 +48,35 @@ readlink(const char *path_name, char *buffer, int buffer_size) {
+             goto out;
+     }
+ 
+-    D(("trying to get a lock on '%s'", path_name));
+-
+-    lock = __lock((STRPTR) path_name, SHARED_LOCK, &target_length, buffer, (size_t) buffer_size);
+-    if (lock != BZERO) {
+-        __set_errno(EINVAL);
+-        goto out;
+-    }
+-    else if (target_length <= 0) /* No a soft-link. */
++    /* EPM: examine the object by name through AmigaDOS instead of sending
++       ACTION_LOCATE_OBJECT straight to the handler (__lock()).  FAT handlers
++       (CrossDOSFileSystem) answer that packet with a lock that UnLock() then
++       rejects -- an "Invalid object lock" requester for every file Qt asked
++       about.  Same approach as lstat(). */
++    D(("examining '%s'", path_name));
+     {
+-        __set_errno(__translate_io_error_to_errno(IoErr()));
+-        goto out;
++        struct ExamineData *exd = ExamineObjectTags(EX_StringNameInput, (STRPTR) path_name, TAG_DONE);
++        if (exd == NULL) {
++            BPTR probe = Lock((STRPTR) path_name, SHARED_LOCK);
++            if (probe != BZERO) {
++                UnLock(probe);
++                __set_errno(EINVAL);           /* exists, but not a soft link */
++            } else
++                __set_errno(__translate_io_error_to_errno(IoErr()));
++            goto out;
++        }
++        if (!EXD_IS_SOFTLINK(exd) || exd->Link == NULL) {
++            FreeDosObject(DOS_EXAMINEDATA, exd);
++            __set_errno(EINVAL);
++            goto out;
++        }
++        if ((size_t) buffer_size == 0 || strlen((const char *) exd->Link) >= (size_t) buffer_size) {
++            FreeDosObject(DOS_EXAMINEDATA, exd);
++            __set_errno(ENAMETOOLONG);
++            goto out;
++        }
++        strcpy(buffer, (const char *) exd->Link);
++        FreeDosObject(DOS_EXAMINEDATA, exd);
+     }
+ 
+     if (__clib4->__unix_path_semantics) {

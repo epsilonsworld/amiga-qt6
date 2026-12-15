@@ -1,5 +1,5 @@
 diff --git a/libheif/context.cc b/libheif/context.cc
-index ec9ae70..7e2d906 100644
+index ec9ae70..11b7c68 100644
 --- a/libheif/context.cc
 +++ b/libheif/context.cc
 @@ -657,9 +657,7 @@ Error HeifContext::interpret_heif_file()
@@ -69,11 +69,163 @@ index ec9ae70..7e2d906 100644
              }
              uint32_t image_id = refs[0];
              auto img_iter = m_all_images.find(image_id);
+@@ -1394,12 +1384,18 @@ Error HeifContext::decode_image_planar(heif_item_id ID,
+                                            img->get_colorspace() :
+                                            out_colorspace);
+ 
+-      if (!alphaImage && target_colorspace == heif_colorspace_YCbCr) {
++      // EPM: a caller that asks for YCbCr gets the picture as it was coded (no round trip
++      // through RGB); everything else is converted to RGB as before.
++      const bool epm_keep_ycbcr = (out_colorspace == heif_colorspace_YCbCr &&
++                                   img->get_colorspace() == heif_colorspace_YCbCr);
++
++      if (!alphaImage && target_colorspace == heif_colorspace_YCbCr && !epm_keep_ycbcr) {
+         target_colorspace = heif_colorspace_RGB;
+       }
+ 
+       heif_chroma target_chroma = (target_colorspace == heif_colorspace_monochrome ?
+-                                   heif_chroma_monochrome : heif_chroma_444);
++                                   heif_chroma_monochrome :
++                                   (epm_keep_ycbcr ? img->get_chroma_format() : heif_chroma_444));
+ 
+       bool different_chroma = (target_chroma != img->get_chroma_format());
+       bool different_colorspace = (target_colorspace != img->get_colorspace());
+@@ -1419,7 +1415,7 @@ Error HeifContext::decode_image_planar(heif_item_id ID,
+       return error;
+     }
+ 
+-    error = decode_full_grid_image(ID, img, data, options);
++    error = decode_full_grid_image(ID, img, data, options, out_colorspace);
+     if (error) {
+       return error;
+     }
+@@ -1640,7 +1636,8 @@ Error HeifContext::decode_image_planar(heif_item_id ID,
+ Error HeifContext::decode_full_grid_image(heif_item_id ID,
+                                           std::shared_ptr<HeifPixelImage>& img,
+                                           const std::vector<uint8_t>& grid_data,
+-                                          const heif_decoding_options& options) const
++                                          const heif_decoding_options& options,
++                                          heif_colorspace out_colorspace) const
+ {
+   ImageGrid grid;
+   Error err = grid.parse(grid_data);
+@@ -1721,10 +1718,27 @@ Error HeifContext::decode_full_grid_image(heif_item_id ID,
+   }
+ 
+ 
++  // EPM: when YCbCr was asked for and every tile is 8-bit YCbCr 4:2:0 with even
++  // size and no alpha (as iPhones write them), assemble the grid in YCbCr 4:2:0:
++  // no colour conversion of each tile, and half the memory.
++  bool epm_ycbcr_grid = (out_colorspace == heif_colorspace_YCbCr);
++  for (heif_item_id tid : image_references) {
++    if (!epm_ycbcr_grid) break;
++    auto it = m_all_images.find(tid);
++    if (it == m_all_images.end()) { epm_ycbcr_grid = false; break; }
++    heif_colorspace tcs; heif_chroma tch;
++    if (it->second->get_preferred_decoding_colorspace(&tcs, &tch) ||
++        tcs != heif_colorspace_YCbCr || tch != heif_chroma_420 ||
++        it->second->get_luma_bits_per_pixel() != 8 || it->second->get_alpha_channel() ||
++        (it->second->get_width() & 1) || (it->second->get_height() & 1)) {
++      epm_ycbcr_grid = false;
++    }
++  }
++
+   img = std::make_shared<HeifPixelImage>();
+   img->create(w, h,
+-              heif_colorspace_RGB,
+-              heif_chroma_444);
++              epm_ycbcr_grid ? heif_colorspace_YCbCr : heif_colorspace_RGB,
++              epm_ycbcr_grid ? heif_chroma_420 : heif_chroma_444);
+ 
+   int bpp = 0;
+ 
+@@ -1776,7 +1790,12 @@ Error HeifContext::decode_full_grid_image(heif_item_id ID,
+                  "Invalid bits per pixel in pixi box.");
+   }
+ 
+-  if (tile_chroma == heif_chroma_monochrome) {
++  if (epm_ycbcr_grid) {
++    img->add_plane(heif_channel_Y, w, h, 8);
++    img->add_plane(heif_channel_Cb, (w + 1) / 2, (h + 1) / 2, 8);
++    img->add_plane(heif_channel_Cr, (w + 1) / 2, (h + 1) / 2, 8);
++  }
++  else if (tile_chroma == heif_chroma_monochrome) {
+     img->add_plane(heif_channel_Y, w, h, bpp);
+   }
+   else {
+@@ -1942,6 +1961,33 @@ Error HeifContext::decode_and_paste_tile_image(heif_item_id tileID,
+     }
+   }
+ 
++  // EPM: YCbCr 4:2:0 grid (see decode_full_grid_image): copy each plane at its own size
++  if (img->get_colorspace() == heif_colorspace_YCbCr && img->get_chroma_format() == heif_chroma_420) {
++    if (!img->get_color_profile_nclx() && tile_img->get_color_profile_nclx()) {
++      img->set_color_profile_nclx(tile_img->get_color_profile_nclx());
++    }
++    for (heif_channel channel : {heif_channel_Y, heif_channel_Cb, heif_channel_Cr}) {
++      if (!tile_img->has_channel(channel) || !img->has_channel(channel)) {
++        return Error(heif_error_Invalid_input, heif_suberror_Wrong_tile_image_chroma_format);
++      }
++      const int sub = (channel == heif_channel_Y) ? 0 : 1;
++      const int xs = x0 >> sub, ys = y0 >> sub;
++      const int ow = img->get_width(channel), oh = img->get_height(channel);
++      if (xs >= ow || ys >= oh) {
++        return Error(heif_error_Invalid_input, heif_suberror_Invalid_grid_data);
++      }
++      const int cw = std::min(tile_img->get_width(channel), ow - xs);
++      const int ch = std::min(tile_img->get_height(channel), oh - ys);
++      int tile_stride, out_stride;
++      const uint8_t* tile_data = tile_img->get_plane(channel, &tile_stride);
++      uint8_t* out_data = img->get_plane(channel, &out_stride);
++      for (int py = 0; py < ch; py++) {
++        memcpy(out_data + xs + (size_t)(ys + py) * out_stride, tile_data + (size_t)py * tile_stride, cw);
++      }
++    }
++    return Error::Ok;
++  }
++
+   std::set<enum heif_channel> channels = tile_img->get_channel_set();
+ 
+   for (heif_channel channel : channels) {
+diff --git a/libheif/context.h b/libheif/context.h
+index 6e88d85..8153081 100644
+--- a/libheif/context.h
++++ b/libheif/context.h
+@@ -502,7 +502,8 @@ private:
+   Error decode_full_grid_image(heif_item_id ID,
+                                std::shared_ptr<HeifPixelImage>& img,
+                                const std::vector<uint8_t>& grid_data,
+-                               const heif_decoding_options& options) const;
++                               const heif_decoding_options& options,
++                               heif_colorspace out_colorspace = heif_colorspace_undefined) const;
+ 
+   Error decode_and_paste_tile_image(heif_item_id tileID,
+                                     const std::shared_ptr<HeifPixelImage>& out_image,
 diff --git a/libheif/plugins/decoder_libde265.cc b/libheif/plugins/decoder_libde265.cc
-index 1178b2b..b136861 100644
+index 1178b2b..0e92e3f 100644
 --- a/libheif/plugins/decoder_libde265.cc
 +++ b/libheif/plugins/decoder_libde265.cc
-@@ -167,6 +167,8 @@ static struct heif_error libde265_new_decoder(void** dec)
+@@ -157,16 +157,28 @@ static struct heif_error convert_libde265_image_to_heif_image(struct libde265_de
+ }
+ 
+ 
++// EPM: set by a program before decoding when the picture will be shown much smaller
++// than it is (2x or more): the deblocking and SAO filters then make no visible
++// difference and are skipped to save time.
++extern "C" int heif_epm_skip_loop_filters;
++int heif_epm_skip_loop_filters = 0;
++
+ static struct heif_error libde265_new_decoder(void** dec)
+ {
+   struct libde265_decoder* decoder = new libde265_decoder();
+   struct heif_error err = {heif_error_Ok, heif_suberror_Unspecified, kSuccess};
+ 
+   decoder->ctx = de265_new_decoder();
++  if (heif_epm_skip_loop_filters) {
++    de265_set_parameter_bool(decoder->ctx, DE265_DECODER_PARAM_DISABLE_DEBLOCKING, 1);
++    de265_set_parameter_bool(decoder->ctx, DE265_DECODER_PARAM_DISABLE_SAO, 1);
++  }
+ #if defined(__EMSCRIPTEN__)
    // Speed up decoding from JavaScript.
    de265_set_parameter_bool(decoder->ctx, DE265_DECODER_PARAM_DISABLE_DEBLOCKING, 1);
    de265_set_parameter_bool(decoder->ctx, DE265_DECODER_PARAM_DISABLE_SAO, 1);
