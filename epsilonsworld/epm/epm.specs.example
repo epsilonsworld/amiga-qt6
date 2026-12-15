@@ -1,0 +1,3 @@
+*startfile_clib4:
+%{shared: %(base_sdk)clib4/%(lib_subdir_clib4)/shcrtbegin.o} %{!shared: <clib4epm>/build/lib/crtbegin.o} %{!shared: %(base_sdk)clib4/%(lib_subdir_clib4)/crt0.o}
+

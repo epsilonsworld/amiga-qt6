@@ -52,3 +52,20 @@ export QT_PREFIX=<install folder>
 - In the AmigaOS SDK headers `interfaces/exec.h`, `clib/exec_protos.h` and
   `interfaces/filesysbox.h`, a parameter named `signals` clashes with Qt's `signals` macro;
   rename the parameter (for example to `sigs`).
+
+## Fixes for EPM (Phototonic) and the `epm/` folder
+
+- **Image scaling and conversion in one pass on AmigaOS** (`src/gui/painting/qimagescale.cpp`,
+  `src/gui/image/qimage.cpp`, `src/gui/image/qimage_conversions.cpp`): Qt splits big resizes and
+  conversions into jobs on its thread pool; on AmigaOS that crashed (DSI in a "pthread id" task,
+  then "Parent process has tried to exit before all children have"). AmigaOS runs on one CPU
+  core, so the threads gained nothing; under `__amigaos4__` the work is done in the calling thread.
+- `epm/buildlibs.sh`: builds libwebp, libtiff, libde265 and libheif for clib4 (classic or SPE).
+- `epm/libheif-1.17.6-epm.patch`: accepts photos from recent iPhones (gain-map and Exif items
+  that refer to more than one image), and no libde265 worker threads on AmigaOS.
+- `epm/clib4-epm.patch` (against AmigaLabs clib4 4083128): `lstat()` through `Lock()` and
+  `ExamineObjectTags()` instead of a raw `ACTION_LOCATE_OBJECT` packet, which broke on FAT
+  volumes ("invalid object lock"), and the library renamed to `clib4epm.library` so a program
+  can carry its own copy in `PROGDIR:Libs`. The SPE copy uses the name `clib4epmspe.library`.
+- `epm/epm.specs.example`: GCC specs that link a program against that copy's `crtbegin.o`
+  (pass with `-specs=`).

@@ -1,0 +1,187 @@
+diff -ruN '--exclude=build' '--exclude=*.o' '--exclude=*.a' '--exclude=.git' '--exclude=*.library' '--exclude=*.specs' amigalabs/clib4/library/c.lib_rev.h clib4epm/library/c.lib_rev.h
+--- a/library/c.lib_rev.h	2026-12-13 18:04:27.620603762 +1030
++++ b/library/c.lib_rev.h	2026-12-14 23:53:55.728848252 +1030
+@@ -1,7 +1,7 @@
+ #define VERSION			2
+ #define REVISION		5
+ 
+-#define DATE			"20.10.2026"
+-#define VERS			"clib4.library 2.5"
+-#define VSTRING			"clib4.library 2.5 (20.10.2026)\r\n"
+-#define VERSTAG			"\0$VER: clib4.library 2.5 (20.10.2026)"
++#define DATE			"14.12.2026"
++#define VERS			"clib4epm.library 2.5"
++#define VSTRING			"clib4epm.library 2.5 (14.12.2026)\r\n"
++#define VERSTAG			"\0$VER: clib4epm.library 2.5 (14.12.2026)"
+diff -ruN '--exclude=build' '--exclude=*.o' '--exclude=*.a' '--exclude=.git' '--exclude=*.library' '--exclude=*.specs' amigalabs/clib4/library/crtbegin.c clib4epm/library/crtbegin.c
+--- a/library/crtbegin.c	2026-12-13 18:04:27.621544325 +1030
++++ b/library/crtbegin.c	2026-12-14 23:53:42.313265768 +1030
+@@ -197,7 +197,7 @@
+         IUtility = (struct UtilityIFace *) OpenLibraryInterface(iexec, "utility.library", MIN_OS_VERSION);
+         if (IUtility != NULL) {
+             UtilityBase = IUtility->Data.LibBase;
+-            iclib4 = (struct Clib4IFace *) OpenLibraryInterface(iexec, "clib4.library", 1);
++            iclib4 = (struct Clib4IFace *) OpenLibraryInterface(iexec, "clib4epm.library", 1);
+             if (iclib4 != NULL) {
+                 const struct Library *clib4base = ((struct Interface *) iclib4)->Data.LibBase;
+                 if (clib4base->lib_Version > VERSION || (clib4base->lib_Version == VERSION && clib4base->lib_Revision >= REVISION)) {
+diff -ruN '--exclude=build' '--exclude=*.o' '--exclude=*.a' '--exclude=.git' '--exclude=*.library' '--exclude=*.specs' amigalabs/clib4/library/shared_library/clib4.c clib4epm/library/shared_library/clib4.c
+--- a/library/shared_library/clib4.c	2026-12-13 18:04:27.638126838 +1030
++++ b/library/shared_library/clib4.c	2026-12-14 23:53:42.315209428 +1030
+@@ -129,7 +129,7 @@
+ const struct Resident RomTag;
+ 
+ #define LIBPRI 0
+-#define LIBNAME "clib4.library"
++#define LIBNAME "clib4epm.library"
+ 
+ #define ENVBUF 256
+ #define ENVIRON_SIZE  4096
+@@ -478,7 +478,7 @@
+     if (res) {
+         /*
+          * Check if this process already has a valid _clib4 context.
+-         * This happens when a .so loaded via dlopen() calls OpenLibrary("clib4.library")
++         * This happens when a .so loaded via dlopen() calls OpenLibrary("clib4epm.library")
+          * a second time.  We must NOT create a new context — that would overwrite pr_UID,
+          * orphan the original _clib4 (with its initialised stdio buffers), and cause a
+          * crash the next time the main programme calls printf/puts/etc.
+diff -ruN '--exclude=build' '--exclude=*.o' '--exclude=*.a' '--exclude=.git' '--exclude=*.library' '--exclude=*.specs' amigalabs/clib4/library/shared_library/stubs_common.c clib4epm/library/shared_library/stubs_common.c
+--- a/library/shared_library/stubs_common.c	2026-12-13 18:04:27.638126838 +1030
++++ b/library/shared_library/stubs_common.c	2026-12-14 23:53:42.315544035 +1030
+@@ -26,7 +26,7 @@
+     volatile uintptr_t exec_addr = 4;
+     struct ExecBase *sysbase = *(struct ExecBase **)(exec_addr);
+     struct ExecIFace *iexec = (struct ExecIFace *)sysbase->MainInterface;
+-    __clib4_so_base = iexec->OpenLibrary("clib4.library", 1);
++    __clib4_so_base = iexec->OpenLibrary("clib4epm.library", 1);
+     if (__clib4_so_base) {
+         IClib4 = (struct Clib4IFace *)iexec->GetInterface(__clib4_so_base, "main", 1, NULL);
+         iexec->DropInterface((struct Interface *)IClib4);
+diff -ruN '--exclude=build' '--exclude=*.o' '--exclude=*.a' '--exclude=.git' '--exclude=*.library' '--exclude=*.specs' amigalabs/clib4/library/stat/lstat.c clib4epm/library/stat/lstat.c
+--- a/library/stat/lstat.c	2026-12-13 18:04:27.651061645 +1030
++++ b/library/stat/lstat.c	2026-12-14 23:16:47.264429325 +1030
+@@ -17,11 +17,8 @@
+ int
+ lstat(const char *path_name, struct stat *st) {
+     struct name_translation_info path_name_nti;
+-    struct Lock *fl;
+     int result = ERROR;
+     struct ExamineData *fib = NULL;
+-    BPTR file_lock = BZERO;
+-    int link_length = -1;
+     struct _clib4 *__clib4 = __CLIB4;
+ 
+     ENTER();
+@@ -75,54 +72,68 @@
+         }
+     }
+ 
+-    D(("trying to get a lock on '%s'", path_name));
++    /* Examine the object by name. Unlike Lock(), this does not follow a soft link,
++       and it goes through AmigaDOS rather than sending ACTION_LOCATE_OBJECT with the
++       whole path straight to the handler (which FAT handlers answered with a lock on
++       the wrong object: files came back as directories, and the lock could not be
++       released cleanly - an "invalid object lock" requester from UnLock()). */
++    D(("examining '%s'", path_name));
++
++    /* Some file systems (CrossDOSFileSystem 53.11 on FAT) fail to examine certain
++       objects by name, so the object is first found through a lock, which every
++       file system supports. Only a successful examine by name can tell us that the
++       name itself is a soft link, so that is asked as well and used when it works. */
++    {
++        BPTR lock = Lock((STRPTR) path_name, SHARED_LOCK);
++        LONG lock_error = lock ? 0 : IoErr();
++        struct ExamineData *by_name = ExamineObjectTags(EX_StringNameInput, (STRPTR) path_name, TAG_DONE);
++
++        if (by_name != NULL && (EXD_IS_SOFTLINK(by_name) || lock == BZERO)) {
++            fib = by_name;
++        } else {
++            if (by_name != NULL)
++                FreeDosObject(DOS_EXAMINEDATA, by_name);
++            if (lock != BZERO)
++                fib = ExamineObjectTags(EX_LockInput, lock, TAG_DONE);
++        }
++        if (lock != BZERO)
++            UnLock(lock);
+ 
+-    file_lock = __lock(path_name, SHARED_LOCK, &link_length, NULL, 0);
+-    if (file_lock == BZERO && link_length < 0) {
+-        SHOWMSG("that didn't work");
++        if (fib == NULL) {
++            SHOWMSG("couldn't examine it");
+ 
+-        __set_errno_r(__clib4, __translate_access_io_error_to_errno(IoErr()));
+-        goto out;
++            __set_errno_r(__clib4, __translate_access_io_error_to_errno(lock_error ? lock_error : IoErr()));
++            goto out;
++        }
+     }
+ 
+-    if (link_length > 0) {
+-        time_t mtime = 0;
+-        struct DevProc *dvp = GetDeviceProcFlags((STRPTR) path_name, 0, LDF_ALL);
++    {
+         struct MsgPort *port = NULL;
+-        if (dvp) {
+-            if (!(dvp->dvp_Flags & DVPF_UNLOCK)) {
+-                SetIoErr(dvp->dvp_Lock);
+-                port = dvp->dvp_Port;
+-            }
++        struct DevProc *dvp = GetDeviceProcFlags((STRPTR) path_name, NULL, LDF_ALL);
++        if (dvp != NULL) {
++            port = dvp->dvp_Port;
+             FreeDeviceProc(dvp);
+         }
+-        /* Build a dummy stat for the link. */
+ 
+-        SHOWMSG("Creating stat info for link.");
++        if (EXD_IS_SOFTLINK(fib)) {
++            time_t mtime = 0;
+ 
+-        memset(st, 0, sizeof(*st));
++            SHOWMSG("Creating stat info for link.");
+ 
+-        time(&mtime);
++            memset(st, 0, sizeof(*st));
+ 
+-        st->st_mode = S_IFLNK | S_IRUSR | S_IXUSR | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH;
+-        st->st_dev = (dev_t) port;
+-        st->st_size = link_length;
+-        st->st_mtime = mtime;
+-        st->st_atime = mtime;
+-        st->st_ctime = mtime;
+-        st->st_nlink = 1;
+-    } else {
+-        fib = ExamineObjectTags(EX_LockInput, file_lock, TAG_DONE);
+-        if (fib == NULL) {
+-            SHOWMSG("couldn't examine it");
++            time(&mtime);
+ 
+-            __set_errno_r(__clib4, __translate_io_error_to_errno(IoErr()));
+-            goto out;
++            st->st_mode = S_IFLNK | S_IRUSR | S_IXUSR | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH;
++            st->st_dev = (dev_t) port;
++            st->st_size = fib->Link != NULL ? (off_t) strlen((const char *) fib->Link) : 0;
++            st->st_mtime = mtime;
++            st->st_atime = mtime;
++            st->st_ctime = mtime;
++            st->st_nlink = 1;
++        } else {
++            __convert_file_info_to_stat(port, fib, st);
+         }
+-
+-        fl = BADDR(file_lock);
+-
+-        __convert_file_info_to_stat(fl->fl_Port, fib, st);
+     }
+ 
+     result = OK;
+@@ -131,7 +142,6 @@
+ 
+     if (fib != NULL)
+         FreeDosObject(DOS_EXAMINEDATA, fib);
+-    UnLock(file_lock);
+ 
+     RETURN(result);
+     return (result);

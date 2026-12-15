@@ -4819,7 +4819,7 @@ QImage QImage::transformed(const QTransform &matrix, Qt::TransformationMode mode
         }
         // Otherwise only use it when the scaling factor demands it, or the image is large enough to scale multi-threaded
         if (nonpaintable_scale_xform
-#if QT_CONFIG(thread) && !defined(Q_OS_WASM)
+#if QT_CONFIG(thread) && !defined(Q_OS_WASM) && !defined(__amigaos4__) // EPM
             || (ws * hs) >= (1<<20)
 #endif
             ) {
@@ -5063,7 +5063,7 @@ void QImage::applyColorTransform(const QColorTransform &transform)
         };
     }
 
-#if QT_CONFIG(thread) && !defined(Q_OS_WASM)
+#if QT_CONFIG(thread) && !defined(Q_OS_WASM) && !defined(__amigaos4__) // EPM
     int segments = (qsizetype(width()) * height()) >> 16;
     segments = std::min(segments, height());
     QThreadPool *threadPool = QThreadPool::globalInstance();

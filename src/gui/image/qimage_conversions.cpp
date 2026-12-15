@@ -51,7 +51,7 @@
 #if QT_CONFIG(thread)
 #include <qsemaphore.h>
 #include <qthreadpool.h>
-#ifdef Q_OS_WASM
+#if defined(Q_OS_WASM) || defined(__amigaos4__) // EPM: AmigaOS runs on one core; threaded conversions crashed
 // WebAssembly has threads; however we can't block the main thread.
 #else
 #define QT_USE_THREAD_PARALLEL_IMAGE_CONVERSIONS
