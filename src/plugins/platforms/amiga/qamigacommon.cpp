@@ -102,8 +102,18 @@ public:
 #ifndef QT_NO_CURSOR
     void changeCursor(QCursor *windowCursor, QWindow *window) override
     {
-        Q_UNUSED(windowCursor);
-        Q_UNUSED(window);
+        // EPM: Qt's wait/busy shapes become the Intuition busy pointer, so a long copy or
+        // load shows the program is working; any other shape is the normal pointer.
+        if (!window || !window->handle())
+            return;
+        struct Window *iw = static_cast<QAmigaWindow *>(window->handle())->intuitionWindow();
+        if (!iw)
+            return;
+        const Qt::CursorShape shape = windowCursor ? windowCursor->shape() : Qt::ArrowCursor;
+        if (shape == Qt::WaitCursor || shape == Qt::BusyCursor)
+            IIntuition->SetWindowPointer(iw, WA_BusyPointer, TRUE, TAG_DONE);
+        else
+            IIntuition->SetWindowPointer(iw, TAG_DONE);
     }
 #endif
 private:
