@@ -75,6 +75,9 @@
 #define GL_FRAMEBUFFER_SRGB_CAPABLE 0x8DBA
 #endif
 
+#include <cstdio>
+#include <cstdlib>
+
 QT_BEGIN_NAMESPACE
 
 static inline QRect deviceRect(const QRect &rect, QWindow *window)
@@ -158,6 +161,13 @@ QPlatformBackingStoreOpenGLSupport::~QPlatformBackingStoreOpenGLSupport() {
 
 void QPlatformBackingStoreOpenGLSupport::composeAndFlush(QWindow *window, const QRegion &region, const QPoint &offset, QPlatformTextureList *textures, bool translucentBackground)
 {
+#ifdef __amigaos4__
+    static const bool trace = getenv("EPM_GLTRACE") != nullptr;
+    if (trace)
+        fprintf(stderr, "GL: composeAndFlush %dx%d, %d texture(s), exposed %d, image format %d\n",
+                window->width(), window->height(), textures->count(),
+                (int)qt_window_private(window)->receivedExpose, (int)backingStore->toImage().format());
+#endif
     if (!qt_window_private(window)->receivedExpose)
         return;
 
@@ -168,6 +178,9 @@ void QPlatformBackingStoreOpenGLSupport::composeAndFlush(QWindow *window, const 
         context->setShareContext(qt_window_private(window)->shareContext());
         if (!context->create()) {
             qCWarning(lcQpaBackingStore, "composeAndFlush: QOpenGLContext creation failed");
+#ifdef __amigaos4__
+            backingStore->flush(window, region, offset);   // EPM: no GL: show the rest of the window
+#endif
             return;
         }
     }
@@ -184,6 +197,9 @@ void QPlatformBackingStoreOpenGLSupport::composeAndFlush(QWindow *window, const 
 
     if (!current) {
         qCWarning(lcQpaBackingStore, "composeAndFlush: makeCurrent() failed");
+#ifdef __amigaos4__
+        backingStore->flush(window, region, offset);   // EPM: no GL: show the rest of the window
+#endif
         return;
     }
 

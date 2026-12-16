@@ -40,6 +40,7 @@
 #include "qamigacommon.h"
 #include "qamigaintegration.h"
 #include "qamigawindow.h"
+#include "qamigaglcontext.h"
 
 #include <QtGui/private/qpixmap_raster_p.h>
 #include <QtGui/private/qguiapplication_p.h>
@@ -177,14 +178,33 @@ QAmigaBackingStore::~QAmigaBackingStore()
     clearHash();
 }
 
+// EPM: a window with OpenGL widgets (RasterGLSurface) is composed through GL: the GL widgets
+// are drawn first and the backing store is blended over them, with transparent holes where
+// they show through. That needs an alpha channel. With the screen's RGB32 the holes came out
+// opaque black, so the GL picture viewer stayed black.
+static QImage::Format epmStoreFormat(QWindow *window)
+{
+    if (window && window->surfaceType() == QSurface::RasterGLSurface)
+        return QImage::Format_ARGB32_Premultiplied;
+    return QGuiApplication::primaryScreen()->handle()->format();
+}
+
 QPaintDevice *QAmigaBackingStore::paintDevice()
 {
+    const QImage::Format format = epmStoreFormat(window());
+    if (!m_image.isNull() && m_image.format() != format) {   // the window became a GL window
+        m_image = QImage(m_image.size(), format);
+        m_image.fill(Qt::transparent);
+    }
     return &m_image;
 }
 
 void QAmigaBackingStore::flush(QWindow *window, const QRegion &region, const QPoint &offset)
 {
     Q_UNUSED(region);
+    if (epm_gltrace_on())
+        epm_gltrace("flush %dx%d image %dx%d format %d", window->width(), window->height(),
+                    m_image.width(), m_image.height(), (int)m_image.format());
 
     if (m_image.size().isEmpty())
         return;
@@ -225,9 +245,12 @@ void QAmigaBackingStore::flush(QWindow *window, const QRegion &region, const QPo
 
 void QAmigaBackingStore::resize(const QSize &size, const QRegion &)
 {
-    QImage::Format format = QGuiApplication::primaryScreen()->handle()->format();
-    if (m_image.size() != size)
+    const QImage::Format format = epmStoreFormat(window());
+    if (m_image.size() != size || m_image.format() != format) {
         m_image = QImage(size, format);
+        if (format == QImage::Format_ARGB32_Premultiplied)
+            m_image.fill(Qt::transparent);
+    }
     clearHash();
 }
 

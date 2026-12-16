@@ -12,6 +12,7 @@
 #include "qamigaoffscreensurface.h"
 
 #include <proto/exec.h>
+#include <stdio.h>
 #include <inline4/ogles2.h>
 #include <proto/ogles2.h>
 #include <proto/graphics.h>
@@ -23,6 +24,8 @@
 QT_BEGIN_NAMESPACE
 
 extern struct Library *OGLES2Library;
+void epm_gltrace(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+bool epm_gltrace_on();
 extern struct OGLES2IFace *IOGLES2;
 
 class QAmigaOpenGLContext : public QPlatformOpenGLContext
@@ -42,8 +45,19 @@ public:
     {
         if(!OGLES2Library) { OGLES2Library = IExec->OpenLibrary("ogles2.library", 0);
             if(OGLES2Library) IOGLES2 = (struct OGLES2IFace *) IExec->GetInterface(OGLES2Library, "main", 1, NULL); }
-        if(!OGLES2Library || !IOGLES2) { qFatal("ogles2.library not found. OpenGL ES2 rendering is not possible on this platform.\n"); exit(20); }
         noContexts++;
+        if(!OGLES2Library || !IOGLES2) {
+            // EPM: no qFatal()/exit() here: that ended the program on the spot and left its
+            // windows on the screen. The context is simply invalid; Qt carries on without GL.
+            static bool told = false;
+            if (!told) {
+                told = true;
+                fprintf(stderr, "ogles2.library not found: OpenGL is not available (needs the Enhancer Software / Warp3D Nova).\n");
+            }
+            this->context = context;
+            dummyW = 0;
+            return;
+        }
 
         this->context = context;
 
@@ -73,11 +87,18 @@ public:
             OGLES2_CCT_VSYNC, 0,
             OGLES2_CCT_SINGLE_GET_ERROR_MODE, 1,
             TAG_DONE);
+        epm_gltrace("context %p created: error %lu, shares with %p, ogles2.library %d.%d, %s",
+                    aglContext, (unsigned long)errCode, share, OGLES2Library->lib_Version, OGLES2Library->lib_Revision,
+#ifdef __SPE__
+                    "SPE build");
+#else
+                    "classic build");
+#endif
     }
 
     ~QAmigaOpenGLContext()
     {
-        if (aglContext) { aglDestroyContext(aglContext); }
+        if (aglContext && IOGLES2) { aglDestroyContext(aglContext); }
         if (dummyW) { IIntuition->CloseWindow(dummyW); }
         if (--noContexts == 0 && OGLES2Library) {
             if(IOGLES2) IExec->DropInterface((struct Interface *)IOGLES2);
@@ -97,9 +118,25 @@ public:
         return format;
     }
 
+    bool isValid() const override { return aglContext != 0; }
+
     void swapBuffers(QPlatformSurface *platformSurface) override
     {
+        if (!aglContext)
+            return;
         makeCurrent(platformSurface);
+        if (epm_gltrace_on()) {
+            static int frames = 0;
+            if (frames++ == 0) {
+                epm_gltrace("vendor '%s', renderer '%s', version '%s'",
+                            (const char *)IOGLES2->glGetString(GL_VENDOR), (const char *)IOGLES2->glGetString(GL_RENDERER),
+                            (const char *)IOGLES2->glGetString(GL_VERSION));
+                epm_gltrace("extensions: %s", (const char *)IOGLES2->glGetString(GL_EXTENSIONS));
+            }
+            const GLenum err = IOGLES2->glGetError();
+            if (err != GL_NO_ERROR || frames <= 3)
+                epm_gltrace("frame %d: glGetError 0x%x", frames, (unsigned)err);
+        }
         aglSwapBuffers();
     }
 
@@ -116,8 +153,10 @@ public:
         QAmigaWindow *amigaWindow = dynamic_cast<QAmigaWindow *>(platformSurface);
         QAmigaOffscreenSurface *offscreenSurface = dynamic_cast<QAmigaOffscreenSurface *>(platformSurface);
 
-        if(!aglContext)
+        if(!aglContext) {
+            epm_gltrace("makeCurrent: no context");
             return false;
+        }
         
         aglMakeCurrent(aglContext);
 
@@ -164,7 +203,8 @@ public:
 
     void doneCurrent() override
     {
-        aglMakeCurrent(nullptr);
+        if (IOGLES2)
+            aglMakeCurrent(nullptr);
     }
 
     QFunctionPointer getProcAddress(const char *procName) override;
