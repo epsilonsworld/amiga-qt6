@@ -1,5 +1,5 @@
 diff --git a/libheif/context.cc b/libheif/context.cc
-index ec9ae70..11b7c68 100644
+index ec9ae70..6097b72 100644
 --- a/libheif/context.cc
 +++ b/libheif/context.cc
 @@ -657,9 +657,7 @@ Error HeifContext::interpret_heif_file()
@@ -27,7 +27,33 @@ index ec9ae70..11b7c68 100644
            }
  
  
-@@ -908,22 +907,15 @@ Error HeifContext::interpret_heif_file()
+@@ -894,9 +893,22 @@ Error HeifContext::interpret_heif_file()
+     metadata->content_type = content_type;
+     metadata->item_uri_type = item_uri_type;
+ 
+-    Error err = m_heif_file->get_compressed_image_data(id, &(metadata->m_data));
+-    if (err) {
+-      return err;
++    // EPM: read the data only of items that are metadata of an image (a 'cdsc' reference).
++    // libheif 1.17 read the data of every item here, the picture's tiles included, so even
++    // asking for a photo's size or its small preview read the whole file.
++    bool describesImage = false;
++    if (iref_box) {
++      for (const auto& ref : iref_box->get_references_from(id)) {
++        if (ref.header.get_short_type() == fourcc("cdsc")) {
++          describesImage = true;
++        }
++      }
++    }
++    if (describesImage) {
++      Error err = m_heif_file->get_compressed_image_data(id, &(metadata->m_data));
++      if (err) {
++        return err;
++      }
+     }
+ 
+     //std::cerr.write((const char*)data.data(), data.size());
+@@ -908,22 +920,15 @@ Error HeifContext::interpret_heif_file()
        std::vector<Box_iref::Reference> references = iref_box->get_references_from(id);
        for (const auto& ref : references) {
          if (ref.header.get_short_type() == fourcc("cdsc")) {
@@ -58,7 +84,7 @@ index ec9ae70..11b7c68 100644
          }
          else if (ref.header.get_short_type() == fourcc("prem")) {
            uint32_t color_image_id = ref.from_item_ID;
-@@ -959,9 +951,7 @@ Error HeifContext::interpret_heif_file()
+@@ -959,9 +964,7 @@ Error HeifContext::interpret_heif_file()
            if (ref.header.get_short_type() == fourcc("cdsc")) {
              std::vector<uint32_t> refs = ref.to_item_ID;
              if (refs.size() != 1) {
@@ -69,7 +95,7 @@ index ec9ae70..11b7c68 100644
              }
              uint32_t image_id = refs[0];
              auto img_iter = m_all_images.find(image_id);
-@@ -1394,12 +1384,18 @@ Error HeifContext::decode_image_planar(heif_item_id ID,
+@@ -1394,12 +1397,18 @@ Error HeifContext::decode_image_planar(heif_item_id ID,
                                             img->get_colorspace() :
                                             out_colorspace);
  
@@ -90,7 +116,7 @@ index ec9ae70..11b7c68 100644
  
        bool different_chroma = (target_chroma != img->get_chroma_format());
        bool different_colorspace = (target_colorspace != img->get_colorspace());
-@@ -1419,7 +1415,7 @@ Error HeifContext::decode_image_planar(heif_item_id ID,
+@@ -1419,7 +1428,7 @@ Error HeifContext::decode_image_planar(heif_item_id ID,
        return error;
      }
  
@@ -99,7 +125,7 @@ index ec9ae70..11b7c68 100644
      if (error) {
        return error;
      }
-@@ -1640,7 +1636,8 @@ Error HeifContext::decode_image_planar(heif_item_id ID,
+@@ -1640,7 +1649,8 @@ Error HeifContext::decode_image_planar(heif_item_id ID,
  Error HeifContext::decode_full_grid_image(heif_item_id ID,
                                            std::shared_ptr<HeifPixelImage>& img,
                                            const std::vector<uint8_t>& grid_data,
@@ -109,7 +135,7 @@ index ec9ae70..11b7c68 100644
  {
    ImageGrid grid;
    Error err = grid.parse(grid_data);
-@@ -1721,10 +1718,27 @@ Error HeifContext::decode_full_grid_image(heif_item_id ID,
+@@ -1721,10 +1731,27 @@ Error HeifContext::decode_full_grid_image(heif_item_id ID,
    }
  
  
@@ -139,7 +165,7 @@ index ec9ae70..11b7c68 100644
  
    int bpp = 0;
  
-@@ -1776,7 +1790,12 @@ Error HeifContext::decode_full_grid_image(heif_item_id ID,
+@@ -1776,7 +1803,12 @@ Error HeifContext::decode_full_grid_image(heif_item_id ID,
                   "Invalid bits per pixel in pixi box.");
    }
  
@@ -153,7 +179,7 @@ index ec9ae70..11b7c68 100644
      img->add_plane(heif_channel_Y, w, h, bpp);
    }
    else {
-@@ -1942,6 +1961,33 @@ Error HeifContext::decode_and_paste_tile_image(heif_item_id tileID,
+@@ -1942,6 +1974,33 @@ Error HeifContext::decode_and_paste_tile_image(heif_item_id tileID,
      }
    }
  
