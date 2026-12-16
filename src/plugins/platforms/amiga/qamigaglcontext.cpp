@@ -1,3 +1,5 @@
+#include <QtCore/qset.h>
+#include <cstring>
 #include "qamigaglcontext.h"
 #include <proto/ogles2.h>
 #include <string.h>
@@ -54,8 +56,20 @@ QFunctionPointer QAmigaOpenGLContext::getProcAddress(const char *procName)
     if (!IOGLES2)
         return nullptr;
     void *real = aglGetProcAddress(procName);
-    if (!real && epm_gltrace_on())
-        epm_gltrace("getProcAddress(%s): not in ogles2.library", procName);
+    if (!real && epm_gltrace_on()) {
+        // Qt asks for every GLES3/desktop function, each also with ARB/OES/EXT/ANGLE/NV
+        // endings, once per context: log each base name once only
+        static const char *const suffixes[] = { "ARB", "OES", "EXT", "ANGLE", "NV" };
+        QByteArray name(procName);
+        bool variant = false;
+        for (const char *sfx : suffixes)
+            if (name.endsWith(sfx) && name.size() > int(strlen(sfx)) + 2) { variant = true; break; }
+        static QSet<QByteArray> logged;
+        if (!variant && !logged.contains(name)) {
+            logged.insert(name);
+            epm_gltrace("getProcAddress(%s): not in ogles2.library", procName);
+        }
+    }
 #ifdef EPM_GLBRIDGE
     // EPM: AmigaOne A1222 (SPE): ogles2.library takes float arguments in FPRs, an SPE
     // program passes them in GPRs. GL functions with float arguments are called through
