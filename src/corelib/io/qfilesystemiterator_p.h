@@ -94,6 +94,15 @@ private:
     QT_DIR *dir;
     QT_DIRENT *dirEntry;
     int lastError;
+#if defined(__amigaos4__)
+    // EPM: list with dos.library ExamineDir, which gives each entry's size, date and
+    // type in the same pass, so QFileInfo needs no stat() (a name lookup) per file.
+    // On FAT drives each lookup scans the whole drawer, so 1800 files took minutes.
+    void *amigaContext = nullptr;
+    unsigned long amigaLock = 0;
+    long long amigaTimeOffset = 0;
+    long long amigaDev = 0;
+#endif
 #endif
 
     Q_DISABLE_COPY_MOVE(QFileSystemIterator)

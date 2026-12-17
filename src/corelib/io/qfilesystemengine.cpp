@@ -155,6 +155,14 @@ static bool _q_resolveEntryAndCreateLegacyEngine_recursive(QFileSystemEntry &ent
                 break;
 
             const QStringList &paths = QDir::searchPaths(filePath.left(prefixSeparator));
+#if defined(__amigaos4__)
+            // EPM: "Volume:path" is an ordinary Amiga path, not a Qt search-path prefix,
+            // unless someone registered search paths for that name. Without this, every
+            // QFileInfo for an Amiga path had its cached details thrown away (data.clear()
+            // below), so each one was looked up again by name: one stat() per file.
+            if (paths.isEmpty())
+                break;
+#endif
             for (int i = 0; i < paths.count(); i++) {
                 entry = QFileSystemEntry(QDir::cleanPath(paths.at(i) % QLatin1Char('/') % QStringView{filePath}.mid(prefixSeparator + 1)));
                 // Recurse!

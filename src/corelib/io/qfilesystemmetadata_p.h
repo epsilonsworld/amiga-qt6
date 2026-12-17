@@ -239,6 +239,9 @@ public:
 #endif
 private:
     friend class QFileSystemEngine;
+#if defined(__amigaos4__)
+    friend class QFileSystemIterator;
+#endif
 
     MetaDataFlags knownFlagsMask;
     MetaDataFlags entryFlags;
