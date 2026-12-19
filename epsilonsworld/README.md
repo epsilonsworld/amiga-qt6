@@ -34,6 +34,11 @@ which checks the Qt features LibreOffice's Qt 6 GUI plugin needs.
 | `src/corelib/io/qstandardpaths_unix.cpp` | Standard locations under a home ending in a colon are joined without the slash (`PROGDIR:.config`; `PROGDIR:/.config` meant the drawer above). |
 | `src/corelib/io/qfsfileengine_unix.cpp` | `QDir::drives()` gives `RAM Disk:` (was `/RAM Disk`). |
 
+Programs that switch on clib4's Unix-style paths (`enableUnixPaths()`, as Phototonic does) keep the
+Unix forms: `QDir::drives()` gives `/RAM Disk`, the temporary folder is `/T` and the home folder
+`/PROGDIR` (checked with `unixPathsEnabled()`). Programs using Amiga paths get `RAM Disk:`, `T:` and
+`PROGDIR:`. Both are tested: Phototonic's self-test checks the Unix forms.
+
 Programs with text in their windows need a bigger stack than a Shell's default (the first
 window with text hung): add a stack cookie, for example `$STACK: 2097152`.
 

@@ -1656,7 +1656,8 @@ QString QFileSystemEngine::homePath()
 	char *h = getenv("QT_HOME");
 	QDir dir(home);
 	if (!h || !dir.exists())
-		home = QString::fromLatin1("PROGDIR:");   // was "/qt6-amiga", which does not exist
+		// was "/qt6-amiga", which does not exist; the program's drawer, in the path form it uses
+		home = unixPathsEnabled() ? QString::fromLatin1("/PROGDIR") : QString::fromLatin1("PROGDIR:");
 #else
     QString home = QFile::decodeName(qgetenv("HOME"));
     if (home.isEmpty())
@@ -1678,8 +1679,9 @@ QString QFileSystemEngine::tempPath()
     QString temp = QFile::decodeName(qgetenv("TMPDIR"));
 #if defined(__amigaos4__)
     // AmigaOS: T: (the Unix default "/tmp" does not exist, so temporary files could not be made)
+    // ("/T" when the program switched on clib4's Unix paths, so "temp + '/' + name" stays inside T:)
     if (temp.isEmpty())
-        return QStringLiteral("T:");
+        return unixPathsEnabled() ? QStringLiteral("/T") : QStringLiteral("T:");
 #endif
     if (temp.isEmpty()) {
         if (false) {

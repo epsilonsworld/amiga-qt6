@@ -56,6 +56,9 @@
 #include <stdlib.h>
 #include <limits.h>
 #include <errno.h>
+#if defined(__amigaos4__)
+#include <unistd.h>   // clib4 unixPathsEnabled()
+#endif
 #if defined(Q_OS_MACOS)
 # include <private/qcore_mac_p.h>
 #endif
@@ -341,8 +344,10 @@ QFileInfoList QFSFileEngine::drives()
 	struct DosList *dl = IDOS->LockDosList(LDF_VOLUMES/*|LDF_ASSIGNS*/|LDF_READ);
 	while((dl = IDOS->FindDosEntry(dl, NULL, LDF_VOLUMES)))
 	{
-		// "Name:" - the Unix-style "/Name" form was relative to the current drawer on AmigaOS
-		ret.append(QFileInfo(QString::fromLatin1((const char *)BADDR(dl->dol_Name)+1) + QLatin1Char(':')));
+		// "Name:" for programs using Amiga paths ("/Name" is relative to the current drawer there);
+		// "/Name" for programs that switched on clib4's Unix paths (enableUnixPaths(), e.g. Phototonic)
+		const QString name = QString::fromLatin1((const char *)BADDR(dl->dol_Name)+1);
+		ret.append(QFileInfo(unixPathsEnabled() ? QString(QLatin1Char('/') + name) : QString(name + QLatin1Char(':'))));
 		dl = IDOS->NextDosEntry(dl, LDF_VOLUMES);
 	}
 	IDOS->UnLockDosList(LDF_VOLUMES);
