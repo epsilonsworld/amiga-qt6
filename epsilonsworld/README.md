@@ -30,9 +30,9 @@ which checks the Qt features LibreOffice's Qt 6 GUI plugin needs.
 | `src/corelib/io/qfilesystementry.cpp` | Volume and assign paths (`SYS:`, `Work:Docs`) count as absolute: a colon before any slash. They counted as relative, so Qt put the current drawer in front (`Work:app/SYS:`), which broke the file dialog, font loading and every absolute path. `SYS:` is a root; the file name of `SYS:C` is `C` (was `SYS:C`) and its path is `SYS:`. |
 | `src/gui/text/qplatformfontdatabase.cpp` | Font folder `FONTS:_TrueType` (was `/Fonts/_TrueType`, which found nothing, so Qt had no system fonts). |
 | `src/plugins/platforms/amiga/qamigawindow.cpp` | Typed text: the keymap's ISO-8859-1 bytes were decoded as UTF-8 (accented letters became U+FFFD) and added once per byte; a keymap overflow (-1) wrote before the buffer. |
-| `src/corelib/io/qfilesystemengine_unix.cpp` | Temporary folder `T:` (was empty, so `QTemporaryFile` failed); home folder `PROGDIR:` when `QT_HOME` isn't set (was `/qt6-amiga`). |
-| `src/corelib/io/qstandardpaths_unix.cpp` | Standard locations under a home ending in a colon are joined without the slash (`PROGDIR:.config`; `PROGDIR:/.config` meant the drawer above). |
-| `src/corelib/io/qfsfileengine_unix.cpp` | `QDir::drives()` gives `RAM Disk:` (was `/RAM Disk`). |
+| `src/corelib/io/qfilesystemengine_unix.cpp` | Temporary folder `T:` (was empty, so `QTemporaryFile` failed); home folder the program's drawer when `QT_HOME` isn't set (was `/qt6-amiga`). Both follow the program's path mode, see below. |
+| `src/corelib/io/qstandardpaths_unix.cpp` | Standard locations under a home ending in a colon (a program in a volume's root, `Work:`) are joined without the slash (`Work:.config`; `Work:/.config` meant the drawer above). |
+| `src/corelib/io/qfsfileengine_unix.cpp` | `QDir::drives()` gives `RAM Disk:` (was `/RAM Disk`) for programs using Amiga paths, see below. |
 
 `QTemporaryFile` (both path modes): the application name taken from the program's path kept the
 volume (`SYS:Prog`), so default temporary names were `T:/SYS:Prog.XXXXXX`; it now starts after the
@@ -47,6 +47,18 @@ not `PROGDIR:`, which only works in the program's own process (threads are separ
 - Joining a drawer and a name (`QDir::filePath`, `QDir::absoluteFilePath`, `QFileInfo(QDir, name)`, Qt
   search paths, the organisation/application part of standard locations) adds no `/` after a name ending
   in `:`. `QDir("T:").filePath("x")` is `T:x`; `T:/x` would mean the drawer above `T:`.
+
+Rechecked on 20 Dec 2026 in QEMU with this branch up to cf69f863 (all the commits above): the
+probe again passes 62 tests with 0 failures and the same 5 gaps (Amiga-path mode: home `GLTEST:app`,
+temp `T:`, drives `RAM Disk:`, temporary file `T:QtProbe.XXXXXX`, file dialog on `SYS:` 27 entries).
+
+**Known problem (not caused by these fixes):** a cross-thread wake-up sometimes doesn't arrive.
+Running the probe's thread tests three times in a row (`QtProbe MINI=7`), the second round hung
+waiting for queued calls to a `QThread` with its own event loop; another full run hung once in the
+main-thread equivalent (posted event + condition variable). It happens with and without the
+path-mode commits, so it is older; the cause (Qt's AmigaOS event dispatcher or clib4's
+`waitselect()`) is not found yet. Programs that rely on worker threads waking an event loop can
+stall now and then.
 
 Programs with text in their windows need a bigger stack than a Shell's default (the first
 window with text hung): add a stack cookie, for example `$STACK: 2097152`.
