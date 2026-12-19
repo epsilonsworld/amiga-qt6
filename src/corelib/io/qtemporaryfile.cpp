@@ -577,6 +577,12 @@ QString QTemporaryFilePrivate::defaultTemplateName()
 #endif
         baseName = QLatin1String("qt_temp");
 
+#if defined(__amigaos4__)
+    // "T:" + "/" would mean the drawer above T: in an AmigaDOS path
+    const QString temp = QDir::tempPath();
+    if (temp.endsWith(QLatin1Char(':')))
+        return temp + baseName + QLatin1String(".XXXXXX");
+#endif
     return QDir::tempPath() + QLatin1Char('/') + baseName + QLatin1String(".XXXXXX");
 }
 

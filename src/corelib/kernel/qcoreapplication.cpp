@@ -171,6 +171,13 @@ QString QCoreApplicationPrivate::appName() const
 #endif
     if (applicationName.isEmpty() && argv[0]) {
         char *p = strrchr(argv[0], '/');
+#if defined(__amigaos4__)
+        // "Work:Apps/Prog" or "SYS:Prog": the name starts after the last '/' or ':'
+        // (it was "SYS:Prog", which made QTemporaryFile names like "T:/SYS:Prog.XXXXXX")
+        char *c = strrchr(p ? p : argv[0], ':');
+        if (c)
+            p = c;
+#endif
         applicationName = QString::fromLocal8Bit(p ? p + 1 : argv[0]);
     }
 
