@@ -20,6 +20,23 @@ changes are under the same licence.
 | `qamigawindow.cpp` (update) | Full screen (borderless window over the whole screen, reopened), `raise()`/`lower()`, `IDCMP_ACTIVEWINDOW` passed to Qt, a closing window's pending messages are removed from the shared port first. |
 | `src/opengl/qplatformbackingstoreopenglsupport.cpp` | **Experimental.** On big-endian CPUs the window contents were uploaded to OpenGL with the colour bytes in the wrong order (blue cast). The image is now converted to RGBA byte order before upload. This corrected the colours on an X1000, but the OpenGL image viewer in Phototonic then drew black, so this change is still being worked on. |
 
+## Fixes from the LibreOffice Qt Probe (Dec 2026)
+
+Found and tested in QEMU (sam460ex, AmigaOS 4.1 FE install CD) with the LibreOffice Qt Probe,
+which checks the Qt features LibreOffice's Qt 6 GUI plugin needs.
+
+| File | Change |
+|---|---|
+| `src/corelib/io/qfilesystementry.cpp` | Volume and assign paths (`SYS:`, `Work:Docs`) count as absolute: a colon before any slash. They counted as relative, so Qt put the current drawer in front (`Work:app/SYS:`), which broke the file dialog, font loading and every absolute path. `SYS:` is a root; the file name of `SYS:C` is `C` (was `SYS:C`) and its path is `SYS:`. |
+| `src/gui/text/qplatformfontdatabase.cpp` | Font folder `FONTS:_TrueType` (was `/Fonts/_TrueType`, which found nothing, so Qt had no system fonts). |
+| `src/plugins/platforms/amiga/qamigawindow.cpp` | Typed text: the keymap's ISO-8859-1 bytes were decoded as UTF-8 (accented letters became U+FFFD) and added once per byte; a keymap overflow (-1) wrote before the buffer. |
+| `src/corelib/io/qfilesystemengine_unix.cpp` | Temporary folder `T:` (was empty, so `QTemporaryFile` failed); home folder `PROGDIR:` when `QT_HOME` isn't set (was `/qt6-amiga`). |
+| `src/corelib/io/qstandardpaths_unix.cpp` | Standard locations under a home ending in a colon are joined without the slash (`PROGDIR:.config`; `PROGDIR:/.config` meant the drawer above). |
+| `src/corelib/io/qfsfileengine_unix.cpp` | `QDir::drives()` gives `RAM Disk:` (was `/RAM Disk`). |
+
+Programs with text in their windows need a bigger stack than a Shell's default (the first
+window with text hung): add a stack cookie, for example `$STACK: 2097152`.
+
 ## Build files in this folder
 
 - `configure-qt-epm.sh` — configures a slim static Qt (Core, Gui, Widgets, OpenGL,

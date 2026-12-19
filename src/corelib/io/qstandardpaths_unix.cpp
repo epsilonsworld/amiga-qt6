@@ -58,6 +58,18 @@
 
 QT_BEGIN_NAMESPACE
 
+// AmigaOS: "PROGDIR:" + "/.config" would mean the drawer above PROGDIR:. Join without the slash
+// when the base ends in a volume or assign colon.
+static inline QString qt_amigaJoin(const QString &base, const QString &rel)
+{
+#if defined(__amigaos4__)
+    if (base.endsWith(QLatin1Char(':')) && rel.startsWith(QLatin1Char('/')))
+        return base + rel.mid(1);
+#endif
+    return base + rel;
+}
+
+
 static void appendOrganizationAndApp(QString &path)
 {
 #ifndef QT_BOOTSTRAPPED
@@ -213,9 +225,9 @@ QString QStandardPaths::writableLocation(StandardLocation type)
         // http://standards.freedesktop.org/basedir-spec/basedir-spec-0.6.html
         QString xdgCacheHome = QFile::decodeName(qgetenv("XDG_CACHE_HOME"));
         if (isTestModeEnabled())
-            xdgCacheHome = QDir::homePath() + QLatin1String("/.qttest/cache");
+            xdgCacheHome = qt_amigaJoin(QDir::homePath(), QLatin1String("/.qttest/cache"));
         if (xdgCacheHome.isEmpty())
-            xdgCacheHome = QDir::homePath() + QLatin1String("/.cache");
+            xdgCacheHome = qt_amigaJoin(QDir::homePath(), QLatin1String("/.cache"));
         if (type == QStandardPaths::CacheLocation)
             appendOrganizationAndApp(xdgCacheHome);
         return xdgCacheHome;
@@ -226,9 +238,9 @@ QString QStandardPaths::writableLocation(StandardLocation type)
     {
         QString xdgDataHome = QFile::decodeName(qgetenv("XDG_DATA_HOME"));
         if (isTestModeEnabled())
-            xdgDataHome = QDir::homePath() + QLatin1String("/.qttest/share");
+            xdgDataHome = qt_amigaJoin(QDir::homePath(), QLatin1String("/.qttest/share"));
         if (xdgDataHome.isEmpty())
-            xdgDataHome = QDir::homePath() + QLatin1String("/.local/share");
+            xdgDataHome = qt_amigaJoin(QDir::homePath(), QLatin1String("/.local/share"));
         if (type == AppDataLocation || type == AppLocalDataLocation)
             appendOrganizationAndApp(xdgDataHome);
         return xdgDataHome;
@@ -240,9 +252,9 @@ QString QStandardPaths::writableLocation(StandardLocation type)
         // http://standards.freedesktop.org/basedir-spec/latest/
         QString xdgConfigHome = QFile::decodeName(qgetenv("XDG_CONFIG_HOME"));
         if (isTestModeEnabled())
-            xdgConfigHome = QDir::homePath() + QLatin1String("/.qttest/config");
+            xdgConfigHome = qt_amigaJoin(QDir::homePath(), QLatin1String("/.qttest/config"));
         if (xdgConfigHome.isEmpty())
-            xdgConfigHome = QDir::homePath() + QLatin1String("/.config");
+            xdgConfigHome = qt_amigaJoin(QDir::homePath(), QLatin1String("/.config"));
         if (type == AppConfigLocation)
             appendOrganizationAndApp(xdgConfigHome);
         return xdgConfigHome;
@@ -255,7 +267,7 @@ QString QStandardPaths::writableLocation(StandardLocation type)
             // environment variable not set or is set to something unsuitable
             const uint myUid = uint(geteuid());
             const QString userName = QFileSystemEngine::resolveUserName(myUid);
-            xdgRuntimeDir = QDir::tempPath() + QLatin1String("/runtime-") + userName;
+            xdgRuntimeDir = qt_amigaJoin(QDir::tempPath(), QLatin1String("/runtime-")) + userName;
 
             if (!fromEnv) {
 #if defined(Q_OS_WASM) && !defined(__amigaos4__)
@@ -277,7 +289,7 @@ QString QStandardPaths::writableLocation(StandardLocation type)
     // http://www.freedesktop.org/wiki/Software/xdg-user-dirs
     QString xdgConfigHome = QFile::decodeName(qgetenv("XDG_CONFIG_HOME"));
     if (xdgConfigHome.isEmpty())
-        xdgConfigHome = QDir::homePath() + QLatin1String("/.config");
+        xdgConfigHome = qt_amigaJoin(QDir::homePath(), QLatin1String("/.config"));
     QFile file(xdgConfigHome + QLatin1String("/user-dirs.dirs"));
     const QLatin1String key = xdg_key_name(type);
     if (!key.isEmpty() && !isTestModeEnabled() && file.open(QIODevice::ReadOnly)) {
@@ -311,35 +323,35 @@ QString QStandardPaths::writableLocation(StandardLocation type)
     QString path;
     switch (type) {
     case DesktopLocation:
-        path = QDir::homePath() + QLatin1String("/Desktop");
+        path = qt_amigaJoin(QDir::homePath(), QLatin1String("/Desktop"));
         break;
     case DocumentsLocation:
-        path = QDir::homePath() + QLatin1String("/Documents");
+        path = qt_amigaJoin(QDir::homePath(), QLatin1String("/Documents"));
        break;
     case PicturesLocation:
-        path = QDir::homePath() + QLatin1String("/Pictures");
+        path = qt_amigaJoin(QDir::homePath(), QLatin1String("/Pictures"));
         break;
 
     case FontsLocation:
 #ifdef __amigaos4__
-        path = writableLocation(GenericDataLocation) + QLatin1String("/fonts/_TrueType");
+        path = qt_amigaJoin(writableLocation(GenericDataLocation), QLatin1String("/fonts/_TrueType"));
 #else
-        path = writableLocation(GenericDataLocation) + QLatin1String("/fonts");
+        path = qt_amigaJoin(writableLocation(GenericDataLocation), QLatin1String("/fonts"));
 #endif
         break;
 
     case MusicLocation:
-        path = QDir::homePath() + QLatin1String("/Music");
+        path = qt_amigaJoin(QDir::homePath(), QLatin1String("/Music"));
         break;
 
     case MoviesLocation:
-        path = QDir::homePath() + QLatin1String("/Videos");
+        path = qt_amigaJoin(QDir::homePath(), QLatin1String("/Videos"));
         break;
     case DownloadLocation:
-        path = QDir::homePath() + QLatin1String("/Downloads");
+        path = qt_amigaJoin(QDir::homePath(), QLatin1String("/Downloads"));
         break;
     case ApplicationsLocation:
-        path = writableLocation(GenericDataLocation) + QLatin1String("/applications");
+        path = qt_amigaJoin(writableLocation(GenericDataLocation), QLatin1String("/applications"));
         break;
 
     default:
@@ -415,7 +427,7 @@ QStringList QStandardPaths::standardLocations(StandardLocation type)
             appendOrganizationAndApp(dirs[i]);
         break;
     case FontsLocation:
-        dirs += QDir::homePath() + QLatin1String("/.fonts");
+        dirs += qt_amigaJoin(QDir::homePath(), QLatin1String("/.fonts"));
         dirs += xdgDataDirs();
         for (int i = 1; i < dirs.count(); ++i)
             dirs[i].append(QLatin1String("/fonts"));

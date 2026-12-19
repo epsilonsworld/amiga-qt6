@@ -341,7 +341,8 @@ QFileInfoList QFSFileEngine::drives()
 	struct DosList *dl = IDOS->LockDosList(LDF_VOLUMES/*|LDF_ASSIGNS*/|LDF_READ);
 	while((dl = IDOS->FindDosEntry(dl, NULL, LDF_VOLUMES)))
 	{
-		ret.append(QFileInfo(QLatin1String("/") + QLatin1String((const char *)BADDR(dl->dol_Name)+1)));
+		// "Name:" - the Unix-style "/Name" form was relative to the current drawer on AmigaOS
+		ret.append(QFileInfo(QString::fromLatin1((const char *)BADDR(dl->dol_Name)+1) + QLatin1Char(':')));
 		dl = IDOS->NextDosEntry(dl, LDF_VOLUMES);
 	}
 	IDOS->UnLockDosList(LDF_VOLUMES);

@@ -1656,7 +1656,7 @@ QString QFileSystemEngine::homePath()
 	char *h = getenv("QT_HOME");
 	QDir dir(home);
 	if (!h || !dir.exists())
-		home = QString::fromLatin1("/qt6-amiga");
+		home = QString::fromLatin1("PROGDIR:");   // was "/qt6-amiga", which does not exist
 #else
     QString home = QFile::decodeName(qgetenv("HOME"));
     if (home.isEmpty())
@@ -1676,6 +1676,11 @@ QString QFileSystemEngine::tempPath()
     return QLatin1String(QT_UNIX_TEMP_PATH_OVERRIDE);
 #else
     QString temp = QFile::decodeName(qgetenv("TMPDIR"));
+#if defined(__amigaos4__)
+    // AmigaOS: T: (the Unix default "/tmp" does not exist, so temporary files could not be made)
+    if (temp.isEmpty())
+        return QStringLiteral("T:");
+#endif
     if (temp.isEmpty()) {
         if (false) {
 #if defined(Q_OS_DARWIN) && !defined(QT_BOOTSTRAPPED)

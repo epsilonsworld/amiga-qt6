@@ -184,6 +184,11 @@ QString QFileSystemEntry::path() const
     }
     if (m_lastSeparator == 0)
         return QString(QLatin1Char('/'));
+#if defined(__amigaos4__)
+    // "SYS:C" -> "SYS:" (the colon belongs to the parent)
+    if (m_filePath.at(m_lastSeparator) == QLatin1Char(':'))
+        return m_filePath.left(m_lastSeparator + 1);
+#endif
 #if defined(Q_OS_WIN)
     if (m_lastSeparator == 2 && m_filePath.at(1) == QLatin1Char(':'))
         return m_filePath.left(m_lastSeparator + 1);
@@ -262,6 +267,26 @@ bool QFileSystemEntry::isAbsolute() const
              && m_filePath.at(0) == QLatin1Char('/')
              && m_filePath.at(1) == QLatin1Char('/')));
 }
+#elif defined(__amigaos4__)
+// AmigaOS: "Volume:..." and "Assign:..." are absolute (a colon before any slash); "/..." is a
+// clib4 Unix-style path. Everything else is relative to the current drawer. Before this,
+// "SYS:" counted as relative, so Qt put the current drawer in front of it ("Work:app/SYS:").
+bool QFileSystemEntry::isRelative() const
+{
+    return !isAbsolute();
+}
+
+bool QFileSystemEntry::isAbsolute() const
+{
+    resolveFilePath();
+    if (m_filePath.isEmpty())
+        return false;
+    if (m_filePath.at(0).unicode() == '/')
+        return true;
+    const int colon = m_filePath.indexOf(QLatin1Char(':'));
+    const int slash = m_filePath.indexOf(QLatin1Char('/'));
+    return colon > 0 && (slash < 0 || colon < slash);
+}
 #else
 bool QFileSystemEntry::isRelative() const
 {
@@ -321,6 +346,10 @@ QString QFileSystemEntry::removeUncOrLongPathPrefix(QString path)
 bool QFileSystemEntry::isRootPath(const QString &path)
 {
     if (path == QLatin1String("/")
+#if defined(__amigaos4__)
+            || (path.endsWith(QLatin1Char(':')) && path.indexOf(QLatin1Char(':')) == path.length() - 1
+                && !path.contains(QLatin1Char('/')))
+#endif
 #if defined(Q_OS_WIN)
             || isDriveRootPath(path)
             || isUncRoot(path)
@@ -344,6 +373,11 @@ void QFileSystemEntry::findLastSeparator() const
     if (m_lastSeparator == -2) {
         resolveFilePath();
         m_lastSeparator = m_filePath.lastIndexOf(QLatin1Char('/'));
+#if defined(__amigaos4__)
+        // "SYS:C": the volume or assign name ends at the colon
+        if (m_lastSeparator < 0)
+            m_lastSeparator = m_filePath.indexOf(QLatin1Char(':'));
+#endif
     }
 }
 

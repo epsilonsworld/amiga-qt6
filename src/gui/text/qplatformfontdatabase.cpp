@@ -357,8 +357,10 @@ QString QPlatformFontDatabase::fontDir() const
 {
     QString fontpath = QString::fromLocal8Bit(qgetenv("QT_QPA_FONTDIR"));
 #ifdef __amigaos4__
+    // AmigaOS keeps TrueType/OpenType fonts in FONTS:_TrueType. "/Fonts/_TrueType" only works
+    // with clib4's Unix paths switched on, so it found nothing.
     if (fontpath.isEmpty())
-        fontpath = QLatin1String("/Fonts/_TrueType");
+        fontpath = QLatin1String("FONTS:_TrueType");
 #endif
     if (fontpath.isEmpty())
         fontpath = QLibraryInfo::path(QLibraryInfo::LibrariesPath) + QLatin1String("/fonts");

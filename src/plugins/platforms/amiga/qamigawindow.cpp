@@ -591,11 +591,15 @@ void QAmigaWindow::processIntuiMessage(struct IntuiMessage *message) {
                     ie.ie_Qualifier = message->Qualifier;
                     ie.ie_EventAddress = (APTR *)*((ULONG*)message->IAddress);
                     char buffer[80];
-                    int actual = IKeymap->MapRawKey(&ie, buffer, 80, 0);
+                    int actual = IKeymap->MapRawKey(&ie, buffer, 79, 0);
+                    if (actual < 0) actual = 0;     // -1 = buffer overflow; was written to buffer[-1]
                     buffer[actual] = 0;
 
-                    for (int j=0; j<actual; j++)
-                        text += QString::fromLocal8Bit(buffer);
+                    // The keymap gives ISO-8859-1 bytes (one per character; more for dead-key
+                    // sequences). It was decoded as the local 8-bit codec (UTF-8 in Qt 6), so typed
+                    // accented letters became U+FFFD, and the whole buffer was added once per byte.
+                    if (actual > 0)
+                        text = QString::fromLatin1(buffer, actual);
 
                     switch(i)
                     {
