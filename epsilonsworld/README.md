@@ -40,9 +40,10 @@ last `/` or `:`. A temporary folder ending in a colon is joined without a slash 
 `T:/…` is the drawer above T:).
 
 Programs that switch on clib4's Unix-style paths (`enableUnixPaths()`, as Phototonic does) keep the
-Unix forms: `QDir::drives()` gives `/RAM Disk`, the temporary folder is `/T` and the home folder
-`/PROGDIR` (checked with `unixPathsEnabled()`). Programs using Amiga paths get `RAM Disk:`, `T:` and
-`PROGDIR:`. Both are tested: Phototonic's self-test checks the Unix forms.
+Unix forms: `QDir::drives()` gives `/RAM Disk`, the temporary folder is `/T` and the home folder the
+program's drawer as `/Work/Apps/Prog` (checked with `unixPathsEnabled()`). Programs using Amiga paths
+get `RAM Disk:`, `T:` and `Work:Apps/Prog`. The home folder is the program's drawer as a real path,
+not `PROGDIR:`, which only works in the program's own process (threads are separate processes). Both are tested: Phototonic's self-test checks the Unix forms.
 
 Programs with text in their windows need a bigger stack than a Shell's default (the first
 window with text hung): add a stack cookie, for example `$STACK: 2097152`.

@@ -56,6 +56,9 @@
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#if defined(__amigaos4__)
+#include <proto/dos.h>
+#endif
 #include <stdio.h>
 #include <errno.h>
 #include <grp.h>
@@ -1649,6 +1652,29 @@ bool QFileSystemEngine::setFileTime(int fd, const QDateTime &newDate, QAbstractF
 #endif
 }
 
+#if defined(__amigaos4__)
+// The program's drawer as a real path ("Work:Apps/Prog", or "/Work/Apps/Prog" with clib4's Unix
+// paths on). Not "PROGDIR:": that name only works in the program's own process, so threads
+// (pthreads are separate AmigaDOS processes) couldn't open files under it.
+static QString amigaProgramDir()
+{
+    char buf[1024];
+    BPTR lock = IDOS->GetProgramDir();
+    QString dir;
+    if (lock && IDOS->NameFromLock(lock, buf, sizeof(buf)))
+        dir = QString::fromLocal8Bit(buf);
+    if (dir.isEmpty())
+        dir = QStringLiteral("PROGDIR:");
+    if (!unixPathsEnabled())
+        return dir;
+    const int colon = dir.indexOf(QLatin1Char(':'));
+    if (colon < 0)
+        return dir;
+    const QString rest = dir.mid(colon + 1);
+    return QLatin1Char('/') + dir.left(colon) + (rest.isEmpty() ? QString() : QLatin1Char('/') + rest);
+}
+#endif
+
 QString QFileSystemEngine::homePath()
 {
 #if defined(__amigaos4__)
@@ -1656,8 +1682,7 @@ QString QFileSystemEngine::homePath()
 	char *h = getenv("QT_HOME");
 	QDir dir(home);
 	if (!h || !dir.exists())
-		// was "/qt6-amiga", which does not exist; the program's drawer, in the path form it uses
-		home = unixPathsEnabled() ? QString::fromLatin1("/PROGDIR") : QString::fromLatin1("PROGDIR:");
+		home = amigaProgramDir();
 #else
     QString home = QFile::decodeName(qgetenv("HOME"));
     if (home.isEmpty())
