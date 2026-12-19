@@ -164,6 +164,11 @@ static bool _q_resolveEntryAndCreateLegacyEngine_recursive(QFileSystemEntry &ent
                 break;
 #endif
             for (int i = 0; i < paths.count(); i++) {
+                #if defined(__amigaos4__)
+                if (paths.at(i).endsWith(QLatin1Char(':'))) // "PROGDIR:" + "x" is "PROGDIR:x"
+                    entry = QFileSystemEntry(QDir::cleanPath(paths.at(i) % QStringView{filePath}.mid(prefixSeparator + 1)));
+                else
+#endif
                 entry = QFileSystemEntry(QDir::cleanPath(paths.at(i) % QLatin1Char('/') % QStringView{filePath}.mid(prefixSeparator + 1)));
                 // Recurse!
                 if (_q_resolveEntryAndCreateLegacyEngine_recursive(entry, data, engine, true))

@@ -75,10 +75,10 @@ static void appendOrganizationAndApp(QString &path)
 #ifndef QT_BOOTSTRAPPED
     const QString org = QCoreApplication::organizationName();
     if (!org.isEmpty())
-        path += QLatin1Char('/') + org;
+        path = qt_amigaJoin(path, QLatin1Char('/') + org);
     const QString appName = QCoreApplication::applicationName();
     if (!appName.isEmpty())
-        path += QLatin1Char('/') + appName;
+        path = qt_amigaJoin(path, QLatin1Char('/') + appName);
 #else
     Q_UNUSED(path);
 #endif

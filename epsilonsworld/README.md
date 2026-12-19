@@ -44,6 +44,9 @@ Unix forms: `QDir::drives()` gives `/RAM Disk`, the temporary folder is `/T` and
 program's drawer as `/Work/Apps/Prog` (checked with `unixPathsEnabled()`). Programs using Amiga paths
 get `RAM Disk:`, `T:` and `Work:Apps/Prog`. The home folder is the program's drawer as a real path,
 not `PROGDIR:`, which only works in the program's own process (threads are separate processes). Both are tested: Phototonic's self-test checks the Unix forms.
+- Joining a drawer and a name (`QDir::filePath`, `QDir::absoluteFilePath`, `QFileInfo(QDir, name)`, Qt
+  search paths, the organisation/application part of standard locations) adds no `/` after a name ending
+  in `:`. `QDir("T:").filePath("x")` is `T:x`; `T:/x` would mean the drawer above `T:`.
 
 Programs with text in their windows need a bigger stack than a Shell's default (the first
 window with text hung): add a stack cookie, for example `$STACK: 2097152`.

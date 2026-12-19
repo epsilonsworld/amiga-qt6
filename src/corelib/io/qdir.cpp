@@ -782,6 +782,11 @@ QString QDir::filePath(const QString &fileName) const
 
     if (ret.isEmpty() || ret.endsWith(QLatin1Char('/')))
         return ret % fileName;
+#if defined(__amigaos4__)
+    // "T:" + "x" is "T:x"; "T:/x" would mean the drawer above T:
+    if (ret.endsWith(QLatin1Char(':')))
+        return ret % fileName;
+#endif
     return ret % QLatin1Char('/') % fileName;
 }
 
@@ -816,7 +821,11 @@ QString QDir::absoluteFilePath(const QString &fileName) const
         return QString();
     }
 #endif // Q_OS_WIN
-    if (!absoluteDirPath.endsWith(QLatin1Char('/')))
+    if (!absoluteDirPath.endsWith(QLatin1Char('/'))
+#if defined(__amigaos4__)
+            && !absoluteDirPath.endsWith(QLatin1Char(':')) // "T:" + "x" is "T:x"
+#endif
+            )
         return absoluteDirPath % QLatin1Char('/') % fileName;
     return absoluteDirPath % fileName;
 }
