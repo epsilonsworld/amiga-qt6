@@ -58,6 +58,17 @@ Tested in QEMU (sam460ex) with a test program built three ways: against 353c9c31
 branch with no features (identical output), and with `all` (both the variable and the built-in
 string).
 
+## Renaming files without hard links (21 Dec 2026, branch libreoffice-probe-fixes)
+
+`QFile::rename()` renamed a file by making a hard link to it and deleting the original (Qt's Unix
+code, `src/corelib/io/qfilesystemengine_unix.cpp`). On AmigaOS `link()` is a DOS hard link
+(`MakeLink`, `LINK_HARD`), and doing this in RAM: crashed `ram-handler.kmod` with a DSI on an X1000
+and an A1222 (AmigaOS 4.1 FE), in the LibreOffice Qt Probe's file test; the machine could not
+recover. In QEMU with the 4.1 FE install CD the same test passed, so it could not be reproduced
+there. Hard links are now not used on AmigaOS: `rename()` instead. Always on (it is a crash fix;
+`QFile::rename()` still refuses to overwrite an existing file). Programs built before keep the old
+code until they are rebuilt; any that rename files with Qt (`QFile::rename`) should take it.
+
 ## Fixes from the LibreOffice Qt Probe (Dec 2026)
 
 The path, folder and font changes below are now opt-in (see above); the typed-text fix is always on.

@@ -127,6 +127,12 @@ enum {
     // On Android, the link(2) system call has been observed to always fail
     // with EACCES, regardless of whether there are permission problems or not.
     SupportsHardlinking = false
+#elif defined(__amigaos4__)
+    // AmigaOS: link() makes a DOS hard link (MakeLink LINK_HARD), and renaming a file in RAM: that
+    // way (link, then delete the original) crashed ram-handler.kmod on an X1000 and an A1222
+    // (AmigaOS 4.1 FE, Dec 2026; DSI, the machine could not recover). QFile::rename() checks that
+    // the target doesn't exist before it gets here, so plain rename() keeps the same behaviour.
+    SupportsHardlinking = false
 #else
     SupportsHardlinking = true
 #endif
