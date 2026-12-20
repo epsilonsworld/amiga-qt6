@@ -53,6 +53,12 @@
 
 QT_BEGIN_NAMESPACE
 
+#if defined(__amigaos4__)
+// AmigaOS opt-in features (see qt_amigaFeature() in qcoreapplication.cpp)
+Q_CORE_EXPORT bool qt_amigaFeature(int feature);
+enum { QtAmigaPaths = 1, QtAmigaDirs = 2, QtAmigaFonts = 4 };
+#endif
+
 Q_LOGGING_CATEGORY(lcQpaFonts, "qt.qpa.fonts")
 
 void qt_registerFont(const QString &familyname, const QString &stylename,
@@ -360,7 +366,8 @@ QString QPlatformFontDatabase::fontDir() const
     // AmigaOS keeps TrueType/OpenType fonts in FONTS:_TrueType. "/Fonts/_TrueType" only works
     // with clib4's Unix paths switched on, so it found nothing.
     if (fontpath.isEmpty())
-        fontpath = QLatin1String("FONTS:_TrueType");
+        fontpath = qt_amigaFeature(QtAmigaFonts) ? QLatin1String("FONTS:_TrueType")
+                                                 : QLatin1String("/Fonts/_TrueType");   // as before unless asked
 #endif
     if (fontpath.isEmpty())
         fontpath = QLibraryInfo::path(QLibraryInfo::LibrariesPath) + QLatin1String("/fonts");

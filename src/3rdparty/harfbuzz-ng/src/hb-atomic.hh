@@ -69,7 +69,12 @@ static inline bool
 _hb_atomic_ptr_impl_cmplexch (const void **P, const void *O_, const void *N)
 {
   const void *O = O_; // Need lvalue
-  return __atomic_compare_exchange_n ((void **) P, (void **) &O, (void *) N, true, __ATOMIC_ACQ_REL, __ATOMIC_RELAXED);
+  /* AmigaOS/Qt: a strong exchange. With the weak form, a lost reservation between lwarx and
+   * stwcx. (on the A1222's e500 and the Sam460's 440 a TLB miss when the pair straddles a page)
+   * fails the exchange; hb_lazy_loader_t then throws away and rebuilds the whole table
+   * accelerator and tries again, which can miss again every time: the program hangs in text
+   * shaping. The strong form retries just the two instructions. */
+  return __atomic_compare_exchange_n ((void **) P, (void **) &O, (void *) N, false, __ATOMIC_ACQ_REL, __ATOMIC_RELAXED);
 }
 #define hb_atomic_ptr_impl_cmpexch(P,O,N)	_hb_atomic_ptr_impl_cmplexch ((const void **) (P), (O), (N))
 
@@ -97,7 +102,7 @@ static inline bool
 _hb_atomic_ptr_impl_cmplexch (const void **P, const void *O_, const void *N)
 {
   const void *O = O_; // Need lvalue
-  return reinterpret_cast<std::atomic<const void*> *> (P)->compare_exchange_weak (O, N, std::memory_order_acq_rel, std::memory_order_relaxed);
+  return reinterpret_cast<std::atomic<const void*> *> (P)->compare_exchange_strong (O, N, std::memory_order_acq_rel, std::memory_order_relaxed);   /* strong: see above */
 }
 #define hb_atomic_ptr_impl_cmpexch(P,O,N)	_hb_atomic_ptr_impl_cmplexch ((const void **) (P), (O), (N))
 

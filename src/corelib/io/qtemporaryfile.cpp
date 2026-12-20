@@ -59,6 +59,12 @@
 
 QT_BEGIN_NAMESPACE
 
+#if defined(__amigaos4__)
+// AmigaOS opt-in features (see qt_amigaFeature() in qcoreapplication.cpp)
+Q_CORE_EXPORT bool qt_amigaFeature(int feature);
+enum { QtAmigaPaths = 1, QtAmigaDirs = 2, QtAmigaFonts = 4 };
+#endif
+
 #if defined(Q_OS_WIN)
 typedef ushort Char;
 
@@ -580,7 +586,7 @@ QString QTemporaryFilePrivate::defaultTemplateName()
 #if defined(__amigaos4__)
     // "T:" + "/" would mean the drawer above T: in an AmigaDOS path
     const QString temp = QDir::tempPath();
-    if (temp.endsWith(QLatin1Char(':')))
+    if (temp.endsWith(QLatin1Char(':')) && qt_amigaFeature(QtAmigaPaths))
         return temp + baseName + QLatin1String(".XXXXXX");
 #endif
     return QDir::tempPath() + QLatin1Char('/') + baseName + QLatin1String(".XXXXXX");

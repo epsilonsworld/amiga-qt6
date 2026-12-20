@@ -139,6 +139,12 @@
 
 QT_BEGIN_NAMESPACE
 
+#if defined(__amigaos4__)
+// AmigaOS opt-in features (see qt_amigaFeature() in qcoreapplication.cpp)
+Q_CORE_EXPORT bool qt_amigaFeature(int feature);
+enum { QtAmigaPaths = 1, QtAmigaDirs = 2, QtAmigaFonts = 4 };
+#endif
+
 #if defined(Q_OS_WIN) || defined(Q_OS_MAC)
 extern QString qAppFileName();
 #endif
@@ -163,6 +169,61 @@ QString QCoreApplicationPrivate::infoDictionaryStringProperty(const QString &pro
     return bundleName;
 }
 #endif
+#if defined(__amigaos4__)
+/*
+    AmigaOS: optional behaviour, off unless the program asks for it, so Qt programs built before
+    these were added keep working exactly as they did.
+
+      paths  "Volume:..." and "Assign:..." are absolute paths, "SYS:" is a root, and a name is
+             joined to "T:" or "PROGDIR:" without a '/' (QFileInfo, QDir, QTemporaryFile,
+             QStandardPaths, search paths, the application name).
+      dirs   QDir::homePath() is the program's drawer, QDir::tempPath() is T:, QDir::drives()
+             gives "Name:" (with clib4's Unix paths on: "/Work/...", "/T" and "/Name").
+      fonts  Qt also loads the fonts in FONTS:_TrueType.
+      all    all of them.
+
+    A program asks for them with
+        extern "C" { const char *qt_amiga_features = "paths,dirs,fonts"; }   // in one of its files
+    or with the environment variable QT_AMIGA_FEATURES (for example set by the program before it
+    creates QApplication: setenv("QT_AMIGA_FEATURES", "all", 1)). The variable wins over the
+    built-in string. The choice is read once, the first time Qt needs it.
+*/
+extern "C" const char *qt_amiga_features __attribute__((weak));
+
+static int qt_amigaParseFeatures(const char *s)
+{
+    int f = 0;
+    while (s && *s) {
+        while (*s == ',' || *s == ' ')
+            ++s;
+        const char *e = s;
+        while (*e && *e != ',' && *e != ' ')
+            ++e;
+        const int n = int(e - s);
+        if ((n == 5 && !strncmp(s, "paths", 5)))
+            f |= QtAmigaPaths;
+        else if (n == 4 && !strncmp(s, "dirs", 4))
+            f |= QtAmigaDirs;
+        else if (n == 5 && !strncmp(s, "fonts", 5))
+            f |= QtAmigaFonts;
+        else if (n == 3 && !strncmp(s, "all", 3))
+            f |= QtAmigaPaths | QtAmigaDirs | QtAmigaFonts;
+        s = e;
+    }
+    return f;
+}
+
+bool qt_amigaFeature(int feature)
+{
+    static int features = -1;   // read once; a race only reads the same value twice
+    if (features < 0) {
+        const char *env = getenv("QT_AMIGA_FEATURES");
+        features = qt_amigaParseFeatures(env ? env : (&qt_amiga_features ? qt_amiga_features : nullptr));
+    }
+    return (features & feature) != 0;
+}
+#endif
+
 QString QCoreApplicationPrivate::appName() const
 {
     QString applicationName;
@@ -174,7 +235,7 @@ QString QCoreApplicationPrivate::appName() const
 #if defined(__amigaos4__)
         // "Work:Apps/Prog" or "SYS:Prog": the name starts after the last '/' or ':'
         // (it was "SYS:Prog", which made QTemporaryFile names like "T:/SYS:Prog.XXXXXX")
-        char *c = strrchr(p ? p : argv[0], ':');
+        char *c = qt_amigaFeature(QtAmigaPaths) ? strrchr(p ? p : argv[0], ':') : nullptr;
         if (c)
             p = c;
 #endif

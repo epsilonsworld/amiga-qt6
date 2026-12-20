@@ -49,6 +49,12 @@
 
 QT_BEGIN_NAMESPACE
 
+#if defined(__amigaos4__)
+// AmigaOS opt-in features (see qt_amigaFeature() in qcoreapplication.cpp)
+Q_CORE_EXPORT bool qt_amigaFeature(int feature);
+enum { QtAmigaPaths = 1, QtAmigaDirs = 2, QtAmigaFonts = 4 };
+#endif
+
 /*!
     \internal
 
@@ -165,7 +171,7 @@ static bool _q_resolveEntryAndCreateLegacyEngine_recursive(QFileSystemEntry &ent
 #endif
             for (int i = 0; i < paths.count(); i++) {
                 #if defined(__amigaos4__)
-                if (paths.at(i).endsWith(QLatin1Char(':'))) // "PROGDIR:" + "x" is "PROGDIR:x"
+                if (paths.at(i).endsWith(QLatin1Char(':')) && qt_amigaFeature(QtAmigaPaths)) // "PROGDIR:" + "x" is "PROGDIR:x"
                     entry = QFileSystemEntry(QDir::cleanPath(paths.at(i) % QStringView{filePath}.mid(prefixSeparator + 1)));
                 else
 #endif

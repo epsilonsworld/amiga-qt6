@@ -116,6 +116,12 @@ struct statx { mode_t stx_mode; };      // dummy
 
 QT_BEGIN_NAMESPACE
 
+#if defined(__amigaos4__)
+// AmigaOS opt-in features (see qt_amigaFeature() in qcoreapplication.cpp)
+Q_CORE_EXPORT bool qt_amigaFeature(int feature);
+enum { QtAmigaPaths = 1, QtAmigaDirs = 2, QtAmigaFonts = 4 };
+#endif
+
 enum {
 #ifdef Q_OS_ANDROID
     // On Android, the link(2) system call has been observed to always fail
@@ -1682,7 +1688,7 @@ QString QFileSystemEngine::homePath()
 	char *h = getenv("QT_HOME");
 	QDir dir(home);
 	if (!h || !dir.exists())
-		home = amigaProgramDir();
+		home = qt_amigaFeature(QtAmigaDirs) ? amigaProgramDir() : QString::fromLatin1("/qt6-amiga");   // as before unless asked
 #else
     QString home = QFile::decodeName(qgetenv("HOME"));
     if (home.isEmpty())
@@ -1705,7 +1711,7 @@ QString QFileSystemEngine::tempPath()
 #if defined(__amigaos4__)
     // AmigaOS: T: (the Unix default "/tmp" does not exist, so temporary files could not be made)
     // ("/T" when the program switched on clib4's Unix paths, so "temp + '/' + name" stays inside T:)
-    if (temp.isEmpty())
+    if (temp.isEmpty() && qt_amigaFeature(QtAmigaDirs))
         return unixPathsEnabled() ? QStringLiteral("/T") : QStringLiteral("T:");
 #endif
     if (temp.isEmpty()) {

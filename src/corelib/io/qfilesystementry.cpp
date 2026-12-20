@@ -48,6 +48,12 @@
 
 QT_BEGIN_NAMESPACE
 
+#if defined(__amigaos4__)
+// AmigaOS opt-in features (see qt_amigaFeature() in qcoreapplication.cpp)
+Q_CORE_EXPORT bool qt_amigaFeature(int feature);
+enum { QtAmigaPaths = 1, QtAmigaDirs = 2, QtAmigaFonts = 4 };
+#endif
+
 #ifdef Q_OS_WIN
 static bool isUncRoot(const QString &server)
 {
@@ -283,6 +289,8 @@ bool QFileSystemEntry::isAbsolute() const
         return false;
     if (m_filePath.at(0).unicode() == '/')
         return true;
+    if (!qt_amigaFeature(QtAmigaPaths))   // as before: only "/..." is absolute
+        return false;
     const int colon = m_filePath.indexOf(QLatin1Char(':'));
     const int slash = m_filePath.indexOf(QLatin1Char('/'));
     return colon > 0 && (slash < 0 || colon < slash);
@@ -347,7 +355,8 @@ bool QFileSystemEntry::isRootPath(const QString &path)
 {
     if (path == QLatin1String("/")
 #if defined(__amigaos4__)
-            || (path.endsWith(QLatin1Char(':')) && path.indexOf(QLatin1Char(':')) == path.length() - 1
+            || (qt_amigaFeature(QtAmigaPaths)
+                && path.endsWith(QLatin1Char(':')) && path.indexOf(QLatin1Char(':')) == path.length() - 1
                 && !path.contains(QLatin1Char('/')))
 #endif
 #if defined(Q_OS_WIN)
@@ -375,7 +384,7 @@ void QFileSystemEntry::findLastSeparator() const
         m_lastSeparator = m_filePath.lastIndexOf(QLatin1Char('/'));
 #if defined(__amigaos4__)
         // "SYS:C": the volume or assign name ends at the colon
-        if (m_lastSeparator < 0)
+        if (m_lastSeparator < 0 && qt_amigaFeature(QtAmigaPaths))
             m_lastSeparator = m_filePath.indexOf(QLatin1Char(':'));
 #endif
     }

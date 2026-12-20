@@ -68,6 +68,12 @@
 
 QT_BEGIN_NAMESPACE
 
+#if defined(__amigaos4__)
+// AmigaOS opt-in features (see qt_amigaFeature() in qcoreapplication.cpp)
+Q_CORE_EXPORT bool qt_amigaFeature(int feature);
+enum { QtAmigaPaths = 1, QtAmigaDirs = 2, QtAmigaFonts = 4 };
+#endif
+
 /*!
     \internal
 
@@ -347,7 +353,8 @@ QFileInfoList QFSFileEngine::drives()
 		// "Name:" for programs using Amiga paths ("/Name" is relative to the current drawer there);
 		// "/Name" for programs that switched on clib4's Unix paths (enableUnixPaths(), e.g. Phototonic)
 		const QString name = QString::fromLatin1((const char *)BADDR(dl->dol_Name)+1);
-		ret.append(QFileInfo(unixPathsEnabled() ? QString(QLatin1Char('/') + name) : QString(name + QLatin1Char(':'))));
+		// (without the "dirs" feature: always "/Name", as before)
+		ret.append(QFileInfo((unixPathsEnabled() || !qt_amigaFeature(QtAmigaDirs)) ? QString(QLatin1Char('/') + name) : QString(name + QLatin1Char(':'))));
 		dl = IDOS->NextDosEntry(dl, LDF_VOLUMES);
 	}
 	IDOS->UnLockDosList(LDF_VOLUMES);

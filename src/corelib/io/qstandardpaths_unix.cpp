@@ -58,12 +58,18 @@
 
 QT_BEGIN_NAMESPACE
 
+#if defined(__amigaos4__)
+// AmigaOS opt-in features (see qt_amigaFeature() in qcoreapplication.cpp)
+Q_CORE_EXPORT bool qt_amigaFeature(int feature);
+enum { QtAmigaPaths = 1, QtAmigaDirs = 2, QtAmigaFonts = 4 };
+#endif
+
 // AmigaOS: "PROGDIR:" + "/.config" would mean the drawer above PROGDIR:. Join without the slash
 // when the base ends in a volume or assign colon.
 static inline QString qt_amigaJoin(const QString &base, const QString &rel)
 {
 #if defined(__amigaos4__)
-    if (base.endsWith(QLatin1Char(':')) && rel.startsWith(QLatin1Char('/')))
+    if (base.endsWith(QLatin1Char(':')) && rel.startsWith(QLatin1Char('/')) && qt_amigaFeature(QtAmigaPaths))
         return base + rel.mid(1);
 #endif
     return base + rel;

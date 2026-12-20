@@ -68,6 +68,12 @@
 
 QT_BEGIN_NAMESPACE
 
+#if defined(__amigaos4__)
+// AmigaOS opt-in features (see qt_amigaFeature() in qcoreapplication.cpp)
+Q_CORE_EXPORT bool qt_amigaFeature(int feature);
+enum { QtAmigaPaths = 1, QtAmigaDirs = 2, QtAmigaFonts = 4 };
+#endif
+
 #if defined(Q_OS_WIN)
 static QString driveSpec(const QString &path)
 {
@@ -784,7 +790,7 @@ QString QDir::filePath(const QString &fileName) const
         return ret % fileName;
 #if defined(__amigaos4__)
     // "T:" + "x" is "T:x"; "T:/x" would mean the drawer above T:
-    if (ret.endsWith(QLatin1Char(':')))
+    if (ret.endsWith(QLatin1Char(':')) && qt_amigaFeature(QtAmigaPaths))
         return ret % fileName;
 #endif
     return ret % QLatin1Char('/') % fileName;
@@ -823,7 +829,7 @@ QString QDir::absoluteFilePath(const QString &fileName) const
 #endif // Q_OS_WIN
     if (!absoluteDirPath.endsWith(QLatin1Char('/'))
 #if defined(__amigaos4__)
-            && !absoluteDirPath.endsWith(QLatin1Char(':')) // "T:" + "x" is "T:x"
+            && !(absoluteDirPath.endsWith(QLatin1Char(':')) && qt_amigaFeature(QtAmigaPaths)) // "T:" + "x" is "T:x"
 #endif
             )
         return absoluteDirPath % QLatin1Char('/') % fileName;

@@ -20,7 +20,47 @@ changes are under the same licence.
 | `qamigawindow.cpp` (update) | Full screen (borderless window over the whole screen, reopened), `raise()`/`lower()`, `IDCMP_ACTIVEWINDOW` passed to Qt, a closing window's pending messages are removed from the shared port first. |
 | `src/opengl/qplatformbackingstoreopenglsupport.cpp` | **Experimental.** On big-endian CPUs the window contents were uploaded to OpenGL with the colour bytes in the wrong order (blue cast). The image is now converted to RGBA byte order before upload. This corrected the colours on an X1000, but the OpenGL image viewer in Phototonic then drew black, so this change is still being worked on. |
 
+## Compatibility: new AmigaOS behaviour is opt-in (20 Dec 2026)
+
+Programs built against this branch behave exactly as they did with commit 353c9c31 unless they
+ask for the new behaviour. That way a rebuilt program needs no retesting, and only the programs
+that want the new behaviour (LibreOffice, Phototonic) switch it on.
+
+| Feature | What it switches on | Off (the default) |
+|---|---|---|
+| `paths` | `Volume:` and `Assign:` paths are absolute; `SYS:` is a root; `SYS:C` has file name `C` and path `SYS:`; a name is joined to a drawer ending in `:` without a `/` (`QDir::filePath`, `absoluteFilePath`, search paths, `QTemporaryFile`, `QStandardPaths`); the application name drops the volume part | as before: only `/...` is absolute, `T:` + `x` gives `T:/x` |
+| `dirs` | `QDir::homePath()` is the program's drawer, `QDir::tempPath()` is `T:` (`/T` with clib4 Unix paths on), `QDir::drives()` gives `Name:` (`/Name` with Unix paths on) | as before: home `/qt6-amiga`, temp empty, drives `/Name` |
+| `fonts` | Qt also loads the fonts in `FONTS:_TrueType` | as before: `/Fonts/_TrueType` |
+| `all` | all three | |
+
+A program asks for them in one of its own source files:
+
+```
+extern "C" { const char *qt_amiga_features = "paths,dirs,fonts"; }   // or "all"
+```
+
+or with the environment variable `QT_AMIGA_FEATURES` (for example `setenv("QT_AMIGA_FEATURES",
+"all", 1)` at the start of `main()`); the variable wins over the built-in string. Qt reads the
+choice once, the first time it needs it. `QT_QPA_FONTDIR` and `QT_HOME` still work as before.
+
+Always on, because they only fix crashes, hangs or broken input and change no API results:
+
+- `src/3rdparty/harfbuzz-ng/src/hb-atomic.hh`: HarfBuzz's pointer compare-and-swap is the strong
+  form. With the weak form, a lost reservation between `lwarx` and `stwcx.` (a TLB miss when the
+  pair straddles a page, on the e500 in the A1222 and the 440 in the Sam460) made
+  `hb_lazy_loader_t` throw away and rebuild a whole font-table accelerator and try again, which
+  could miss again every time: the program hung in text shaping, at start-up or when quitting.
+  Whether a build was hit depended only on where the linker put that code, so any Qt program
+  could be affected. Found with Epsilons Music Manager.
+- `src/plugins/platforms/amiga/qamigawindow.cpp`: typed text (below).
+
+Tested in QEMU (sam460ex) with a test program built three ways: against 353c9c31, against this
+branch with no features (identical output), and with `all` (both the variable and the built-in
+string).
+
 ## Fixes from the LibreOffice Qt Probe (Dec 2026)
+
+The path, folder and font changes below are now opt-in (see above); the typed-text fix is always on.
 
 Found and tested in QEMU (sam460ex, AmigaOS 4.1 FE install CD) with the LibreOffice Qt Probe,
 which checks the Qt features LibreOffice's Qt 6 GUI plugin needs.
