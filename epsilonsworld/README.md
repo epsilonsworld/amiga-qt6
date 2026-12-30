@@ -58,6 +58,16 @@ Tested in QEMU (sam460ex) with a test program built three ways: against 353c9c31
 branch with no features (identical output), and with `all` (both the variable and the built-in
 string).
 
+## Drawer listing with clib4 2.6 (31 Dec 2026, branch libreoffice-probe-fixes)
+
+clib4 2.6 `stat()` makes up an inode number for files on a filesystem with no object IDs (CDs,
+FAT), so the Amiga drawer reader in `src/corelib/io/qfilesystemiterator_unix.cpp` found that
+`stat()` and `Lock()` "named different drawers" and fell back to `readdir()`, whose path then put
+"/" after the volume ("SYS:/C", the drawer above SYS:). With clib4 2.6, QDir listed 4 of the 27
+entries of SYS: on the 4.1 FE install CD and found no fonts. Now "Volume:dir" paths skip the check
+when the filesystem has no object IDs, and the `readdir()` path joins names to "Volume:" without
+a slash. The epsilonsworld branch has the same reader (unchanged there).
+
 ## Event loop wakes at once (31 Dec 2026, branch libreoffice-probe-fixes)
 
 With no socket notifiers, Qt's Amiga event loop waits only for Exec signals (its wake-up signal

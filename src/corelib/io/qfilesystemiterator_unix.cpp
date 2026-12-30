@@ -80,7 +80,8 @@ QFileSystemIterator::QFileSystemIterator(const QFileSystemEntry &entry, QDir::Fi
     // For Amiga paths ("Volume:dir") and, with clib4's Unix paths, "/Volume/dir".
     // Anything else ("/", relative paths, "." or ".." parts) keeps readdir().
     QByteArray amigaPath;
-    if (nativePath.contains(':')) {
+    const bool volumePath = nativePath.contains(':');
+    if (volumePath) {
         amigaPath = nativePath;
     } else if (nativePath.startsWith('/') && nativePath.size() > 1) {
         QByteArray p = nativePath.mid(1);
@@ -103,8 +104,13 @@ QFileSystemIterator::QFileSystemIterator(const QFileSystemEntry &entry, QDir::Fi
         if (lock && QT_STAT(nativePath.constData(), &st) == 0) {
             struct ExamineData *dirData = IDOS->ExamineObjectTags(EX_LockInput, lock, TAG_END);
             // stat() and Lock() must name the same drawer (with Amiga paths, a leading
-            // "/" means the parent drawer, so "/Volume/dir" is only safe with Unix paths)
-            if (dirData && (unsigned long)st.st_ino != (unsigned long)dirData->ObjectID) {
+            // "/" means the parent drawer, so "/Volume/dir" is only safe with Unix paths).
+            // A filesystem with no object IDs (CDs, FAT) reports 0, and clib4 2.6 stat()
+            // then makes up an inode number from the path, so the two cannot be compared:
+            // "Volume:dir" names the drawer without doubt; "/Volume/dir" falls back to readdir().
+            const bool noObjectId = dirData && dirData->ObjectID == 0;
+            if (dirData && ((noObjectId && !volumePath)
+                    || (!noObjectId && (unsigned long)st.st_ino != (unsigned long)dirData->ObjectID))) {
                 IDOS->FreeDosObject(DOS_EXAMINEDATA, dirData);
                 dirData = nullptr;
             }
@@ -134,7 +140,12 @@ QFileSystemIterator::QFileSystemIterator(const QFileSystemEntry &entry, QDir::Fi
     if ((dir = QT_OPENDIR(nativePath.constData())) == nullptr) {
         lastError = errno;
     } else {
+#if defined(__amigaos4__)
+        // "SYS:" + "/C" would be the drawer above SYS: in an Amiga path
+        if (!nativePath.endsWith('/') && !nativePath.endsWith(':'))
+#else
         if (!nativePath.endsWith('/'))
+#endif
             nativePath.append('/');
     }
 }
