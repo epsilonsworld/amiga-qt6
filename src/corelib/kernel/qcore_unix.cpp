@@ -174,8 +174,78 @@ int qt_safe_poll(struct pollfd *fds, nfds_t nfds, const struct timespec *timeout
 }
 
 #ifdef __amigaos4__
+QT_END_NAMESPACE
+#include <proto/exec.h>
+#include <devices/timer.h>
+QT_BEGIN_NAMESPACE
+
+// With no descriptors to watch (no socket notifiers, the usual case), Qt's Amiga event loop waits
+// only for Exec signals: its wake-up signal and the window port. clib4's waitpoll() then looks at
+// the signals once a tick (Delay(1), 20 ms), so a wake-up from another thread took up to 20 ms
+// (measured on an A1222: 17-20 ms per wake, 20 ms per blocking call from a worker thread;
+// LibreOffice makes such calls for its GUI work from other threads). So wait for the signals
+// directly, with timer.device for a timeout. Returns -2 if it cannot (caller uses waitpoll()).
+// Ctrl-C is not waited for here; it stays pending for clib4 to see, as before.
+static int qt_amiga_wait_signals(int ms, uint32_t *listenSignals)
+{
+    const uint32_t mask = *listenSignals;
+    if (ms == 0) {
+        *listenSignals = IExec->SetSignal(0, mask) & mask;
+        return 0;
+    }
+    if (ms < 0 && mask == 0)
+        return -2;
+
+    struct MsgPort *port = nullptr;
+    struct TimeRequest *tr = nullptr;
+    uint32_t timerSig = 0;
+    if (ms > 0) {
+        port = (struct MsgPort *)IExec->AllocSysObjectTags(ASOT_PORT, TAG_DONE);
+        if (port)
+            tr = (struct TimeRequest *)IExec->AllocSysObjectTags(ASOT_IOREQUEST,
+                    ASOIOR_Size, sizeof(struct TimeRequest), ASOIOR_ReplyPort, port, TAG_DONE);
+        if (!tr || IExec->OpenDevice(TIMERNAME, UNIT_MICROHZ, (struct IORequest *)tr, 0) != 0) {
+            if (tr)
+                IExec->FreeSysObject(ASOT_IOREQUEST, tr);
+            if (port)
+                IExec->FreeSysObject(ASOT_PORT, port);
+            return -2;
+        }
+        tr->Request.io_Command = TR_ADDREQUEST;
+        tr->Time.Seconds = ms / 1000;
+        tr->Time.Microseconds = (ms % 1000) * 1000;
+        IExec->SendIO((struct IORequest *)tr);
+        timerSig = 1UL << port->mp_SigBit;
+    }
+
+    const uint32_t got = IExec->Wait(mask | timerSig);
+
+    if (tr) {
+        if (!IExec->CheckIO((struct IORequest *)tr))
+            IExec->AbortIO((struct IORequest *)tr);
+        IExec->WaitIO((struct IORequest *)tr);
+        IExec->CloseDevice((struct IORequest *)tr);
+        IExec->FreeSysObject(ASOT_IOREQUEST, tr);
+        IExec->FreeSysObject(ASOT_PORT, port);
+    }
+    *listenSignals = got & mask;
+    return 0;
+}
+
 int qt_safe_poll(struct pollfd *fds, nfds_t nfds, const struct timespec *timeout_ts, uint32_t *listenSignals)
 {
+    if (nfds == 0 && listenSignals) {
+        int ms = -1;
+        if (timeout_ts) {
+            // round up, so a timer due in less than 1 ms is not polled for in a busy loop
+            const qint64 ns = qint64(timeout_ts->tv_sec) * 1000000000 + timeout_ts->tv_nsec;
+            ms = ns <= 0 ? 0 : int(qMin<qint64>((ns + 999999) / 1000000, INT_MAX));
+        }
+        const int ret = qt_amiga_wait_signals(ms, listenSignals);
+        if (ret != -2)
+            return ret;
+    }
+
     if (!timeout_ts) {
         // no timeout -> block forever
         int ret;

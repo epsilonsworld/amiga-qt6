@@ -58,6 +58,16 @@ Tested in QEMU (sam460ex) with a test program built three ways: against 353c9c31
 branch with no features (identical output), and with `all` (both the variable and the built-in
 string).
 
+## Event loop wakes at once (31 Dec 2026, branch libreoffice-probe-fixes)
+
+With no socket notifiers, Qt's Amiga event loop waits only for Exec signals (its wake-up signal
+and the window port), through clib4's `waitpoll()`. clib4 2.5/2.6 look at those signals only once
+a tick (`Delay(1)`, 20 ms), so every wake-up from another thread waited up to 20 ms (A1222:
+17-20 ms). `qt_safe_poll()` (`src/corelib/kernel/qcore_unix.cpp`) now waits for the signals with
+Exec `Wait()` and a timer.device request for timeouts when there are no descriptors. In QEMU the
+LibreOffice Qt Probe's RunInMainThread test (T7.2) went from about 20 ms to 2.9 ms per call. Always
+on, on this branch only.
+
 ## Renaming files without hard links (21 Dec 2026, branch libreoffice-probe-fixes)
 
 `QFile::rename()` renamed a file by making a hard link to it and deleting the original (Qt's Unix
